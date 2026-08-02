@@ -1,0 +1,74 @@
+#pragma once
+
+#include <Arduino.h>
+#include <string>
+#include <vector>
+
+// One visual unit of the simplified page, equivalent to a "90s web" element.
+struct HtmlBlock {
+    enum Type : uint8_t {
+        BLOCK_TEXT,
+        BLOCK_HEADING,
+        BLOCK_LINK,
+        BLOCK_IMG,
+        BLOCK_HR,
+        BLOCK_MARQUEE,
+        BLOCK_BR,
+        BLOCK_DIV
+    } type = BLOCK_TEXT;
+
+    std::string text;   // display text (entities decoded)
+    std::string href;   // target URL for LINK blocks
+    std::string src;    // source URL for IMG blocks
+    uint8_t level = 0;  // heading level 1..6
+    bool bold = false;
+    bool italic = false;
+    bool underline = false;
+    bool center = false;
+
+    uint32_t bg = 0xFFFFFF;    // background color from bgcolor attr
+    bool has_bg = false;       // true if bgcolor was specified
+    std::vector<HtmlBlock> children;  // nested blocks inside a div
+
+    HtmlBlock() = default;
+    HtmlBlock(Type t) : type(t) {}
+};
+
+struct ParsedPage {
+    std::vector<HtmlBlock> blocks;
+    std::string title;  // from <title>
+
+    bool empty() const { return blocks.empty(); }
+};
+
+// Streaming, lenient HTML tokenizer. Drops scripts/styles and most modern
+// tags, collapses whitespace and decodes the common entities. Result is a
+// flat list of blocks that renderers can draw as a retro text page.
+class HTMLParser {
+public:
+    void parse(const char *html, size_t len, ParsedPage &out);
+
+private:
+    ParsedPage *page_ = nullptr;
+    std::string cur_;       // text of the current run
+    std::string href_;      // non-empty while inside <a href=...>
+    std::string title_;     // <title> content
+    int heading_ = 0;       // 1..6 while inside <hN>
+    bool marquee_ = false;  // inside <marquee>
+    int bold_ = 0, italic_ = 0, under_ = 0, center_ = 0;  // nesting counters
+    bool in_skip_ = false;  // inside <script>/<style>/... -> ignore content
+    std::string skip_name_;
+    bool in_title_ = false;
+    std::vector<size_t> stack_indices_;  // nesting stack indices for div containers
+    HtmlBlock *get_current_node();
+
+    void reset();
+    void commit();
+    void add_char(char c);
+    size_t handle_entity(const char *p, const char *semi);
+    void handle_tag(const char *s, const char *e);
+    void handle_open(const std::string &name, const std::string &href,
+                     const std::string &src, const std::string &alt, 
+                     const std::string &bgcolor);
+    void handle_close(const std::string &name);
+};

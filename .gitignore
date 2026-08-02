@@ -1,0 +1,30 @@
+# PlatformIO
+.pio
+.pio/
+
+# VSCode
+.vscode/
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+!.vscode/extensions.json
+
+# macOS
+.DS_Store
+
+# Compile outputs
+*.o
+*.obj
+*.out
+*.exe
+*.hex
+*.bin
+*.elf
+
+# Other
+*.log
+
+# C/C++ Intellisense & Cache
+.clangd/
+.cache/
+compile_commands.json

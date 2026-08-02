@@ -1,0 +1,338 @@
+#include "html_parser.h"
+
+#include <stdlib.h>
+#include <string.h>
+
+static inline bool is_space(char c) {
+    return c == ' ' || c == '\t' || c == '\n' || c == '\r';
+}
+
+static void trim(std::string &s) {
+    size_t a = 0, b = s.size();
+    while (a < b && is_space(s[a])) a++;
+    while (b > a && is_space(s[b - 1])) b--;
+    if (a > 0 || b < s.size()) s = s.substr(a, b - a);
+}
+
+static std::string lower(const std::string &s) {
+    std::string r = s;
+    for (auto &c : r)
+        if (c >= 'A' && c <= 'Z') c += 32;
+    return r;
+}
+
+// Extract the value of `key` from a tag's attribute list (s..e excludes '<' and '>').
+static std::string attr(const char *s, const char *e, const char *key) {
+    size_t klen = strlen(key);
+    const char *p = s;
+    while (p < e) {
+        while (p < e && is_space(*p)) p++;
+        if ((size_t)(e - p) >= klen && strncmp(p, key, klen) == 0) {
+            const char *after = p + klen;
+            while (after < e && is_space(*after)) after++;
+            if (after < e && *after == '=') {
+                after++;
+                while (after < e && is_space(*after)) after++;
+                if (after < e && (*after == '"' || *after == '\'')) {
+                    char q = *after++;
+                    const char *q2 = after;
+                    while (q2 < e && *q2 != q) q2++;
+                    return std::string(after, q2 - after);
+                }
+                const char *v = after;
+                while (after < e && !is_space(*after) && *after != '>') after++;
+                return std::string(v, after - v);
+            }
+        }
+        while (p < e && !is_space(*p)) p++;
+    }
+    return "";
+}
+
+static uint32_t parse_hex_color(const std::string &s) {
+    if (s.empty()) return 0xFFFFFF;
+    const char *p = s.c_str();
+    if (*p == '#') p++;
+    char *end = nullptr;
+    uint32_t v = strtoul(p, &end, 16);
+    if (end == p) return 0xFFFFFF;
+    return v & 0xFFFFFF;
+}
+
+HtmlBlock *HTMLParser::get_current_node() {
+    if (stack_indices_.empty()) return nullptr;
+    HtmlBlock *cur = &page_->blocks[stack_indices_[0]];
+    for (size_t i = 1; i < stack_indices_.size(); ++i) {
+        cur = &cur->children[stack_indices_[i]];
+    }
+    return cur;
+}
+
+void HTMLParser::reset() {
+    page_ = nullptr;
+    cur_.clear();
+    href_.clear();
+    title_.clear();
+    heading_ = 0;
+    marquee_ = false;
+    bold_ = italic_ = under_ = center_ = 0;
+    in_skip_ = false;
+    skip_name_.clear();
+    in_title_ = false;
+    stack_indices_.clear();
+}
+
+void HTMLParser::parse(const char *html, size_t len, ParsedPage &out) {
+    reset();
+    page_ = &out;
+    out.blocks.clear();
+    out.title.clear();
+
+    const char *p = html;
+    const char *end = html + len;
+
+    while (p < end) {
+        if (*p == '<') {
+            if (end - p >= 4 && strncmp(p, "<!--", 4) == 0) {
+                const char *ce = strstr(p + 4, "-->");
+                if (ce) p = ce + 3;
+                else p = end;
+                continue;
+            }
+            if (end - p >= 9 && strncmp(p, "<!DOCTYPE", 9) == 0) {
+                const char *gt = strchr(p, '>');
+                p = gt ? gt + 1 : end;
+                continue;
+            }
+            const char *gt = strchr(p, '>');
+            if (!gt) {
+                add_char(*p);
+                p++;
+                continue;
+            }
+            handle_tag(p + 1, gt);
+            p = gt + 1;
+            continue;
+        }
+        if (*p == '&') {
+            const char *semi = strchr(p, ';');
+            if (semi && (size_t)(semi - p) <= 12) {
+                size_t adv = handle_entity(p, semi);
+                if (adv) {
+                    p += adv;
+                    continue;
+                }
+            }
+        }
+        add_char(*p);
+        p++;
+    }
+    commit();
+    // Auto-close any unclosed divs
+    while (!stack_indices_.empty()) stack_indices_.pop_back();
+    if (!title_.empty()) out.title = title_;
+}
+
+void HTMLParser::commit() {
+    trim(cur_);
+    if (cur_.empty()) return;
+    HtmlBlock b;
+    if (!href_.empty()) b.type = HtmlBlock::BLOCK_LINK;
+    else if (heading_) b.type = HtmlBlock::BLOCK_HEADING;
+    else if (marquee_) b.type = HtmlBlock::BLOCK_MARQUEE;
+    else b.type = HtmlBlock::BLOCK_TEXT;
+    b.text = cur_;
+    b.href = href_;
+    b.level = heading_;
+    b.bold = bold_ > 0;
+    b.italic = italic_ > 0;
+    b.underline = under_ > 0;
+    b.center = center_ > 0;
+    if (stack_indices_.empty())
+        page_->blocks.push_back(b);
+    else
+        get_current_node()->children.push_back(b);
+    cur_.clear();
+}
+
+void HTMLParser::add_char(char c) {
+    if (in_skip_) return;
+    if (in_title_) {
+        if (c != '\n' && c != '\r') title_ += c;
+        return;
+    }
+    if (is_space(c)) {
+        if (!cur_.empty() && cur_.back() != ' ') cur_ += ' ';
+        return;
+    }
+    cur_ += c;
+}
+
+size_t HTMLParser::handle_entity(const char *p, const char *semi) {
+    std::string ent(p + 1, semi);
+    std::string dec;
+    if (ent == "amp") dec = "&";
+    else if (ent == "lt") dec = "<";
+    else if (ent == "gt") dec = ">";
+    else if (ent == "quot") dec = "\"";
+    else if (ent == "apos") dec = "'";
+    else if (ent == "nbsp") dec = " ";
+    else if (ent == "copy") dec = "(c)";
+    else if (ent == "reg") dec = "(R)";
+    else if (ent == "trade") dec = "(TM)";
+    else if (ent == "hellip") dec = "...";
+    else if (ent == "mdash" || ent == "ndash") dec = "-";
+    else if (ent == "bull" || ent == "middot") dec = "*";
+    else if (ent == "plusmn") dec = "+-";
+    else if (ent == "deg") dec = "o";
+    else if (ent == "eacute") dec = "e";
+    else if (ent == "egrave") dec = "e";
+    else if (ent == "aacute") dec = "a";
+    else if (ent == "agrave") dec = "a";
+    else if (ent == "iacute") dec = "i";
+    else if (ent == "oacute") dec = "o";
+    else if (ent == "uacute") dec = "u";
+    else if (ent == "ntilde") dec = "n";
+    else if (ent == "ccedil") dec = "c";
+    else if (ent == "uuml") dec = "u";
+    else if (!ent.empty() && ent[0] == '#') {
+        uint32_t v = 0;
+        if (ent.size() > 1 && (ent[1] == 'x' || ent[1] == 'X'))
+            v = strtoul(ent.c_str() + 2, NULL, 16);
+        else
+            v = strtoul(ent.c_str() + 1, NULL, 10);
+        if (v > 0 && v < 128) dec = (char)v;
+        else if (v == 160) dec = " ";
+    }
+    if (dec.empty()) return 0;
+    for (char c : dec) add_char(c);
+    return (size_t)(semi - p) + 1;
+}
+
+void HTMLParser::handle_tag(const char *s, const char *e) {
+    if (e <= s) return;
+    if (*s == '/') {
+        handle_close(lower(std::string(s + 1, e)));
+        return;
+    }
+    const char *t = s;
+    while (t < e && !is_space(*t) && *t != '>') t++;
+    std::string name = lower(std::string(s, t));
+    if (name.empty()) return;
+
+    std::string href, src, alt, bgcolor;
+    if (name == "a") href = attr(s, e, "href");
+    if (name == "img") {
+        src = attr(s, e, "src");
+        alt = attr(s, e, "alt");
+        if (alt.empty()) alt = "Imagen";
+    }
+    if (name == "div" || name == "header" || name == "footer" || name == "nav")
+        bgcolor = attr(s, e, "bgcolor");
+    handle_open(name, href, src, alt, bgcolor);
+}
+
+void HTMLParser::handle_open(const std::string &n, const std::string &href,
+                             const std::string &src, const std::string &alt,
+                             const std::string &bgcolor) {
+    if (in_skip_) return;
+    if (n == "script" || n == "style" || n == "noscript" || n == "template" ||
+        n == "svg" || n == "iframe" || n == "textarea" || n == "select") {
+        in_skip_ = true;
+        skip_name_ = n;
+        return;
+    }
+    if (n == "title") {
+        in_title_ = true;
+        title_.clear();
+        return;
+    }
+    if (n == "br") {
+        commit();
+        HtmlBlock b(HtmlBlock::BLOCK_BR);
+        if (stack_indices_.empty()) page_->blocks.push_back(b);
+        else get_current_node()->children.push_back(b);
+        return;
+    }
+    if (n == "hr") {
+        commit();
+        HtmlBlock b(HtmlBlock::BLOCK_HR);
+        if (stack_indices_.empty()) page_->blocks.push_back(b);
+        else get_current_node()->children.push_back(b);
+        return;
+    }
+    if (n == "img") {
+        commit();
+        HtmlBlock b(HtmlBlock::BLOCK_IMG);
+        b.text = alt;
+        b.src = src;
+        if (stack_indices_.empty()) page_->blocks.push_back(b);
+        else get_current_node()->children.push_back(b);
+        return;
+    }
+    if (n == "div" || n == "header" || n == "footer" || n == "nav") {
+        commit();
+        HtmlBlock div(HtmlBlock::BLOCK_DIV);
+        if (!bgcolor.empty()) {
+            div.bg = parse_hex_color(bgcolor);
+            div.has_bg = true;
+        }
+        if (stack_indices_.empty()) {
+            page_->blocks.push_back(div);
+            stack_indices_.push_back(page_->blocks.size() - 1);
+        } else {
+            HtmlBlock *parent = get_current_node();
+            parent->children.push_back(div);
+            stack_indices_.push_back(parent->children.size() - 1);
+        }
+        return;
+    }
+    if (n == "p" || n == "li" || n == "ul" || n == "ol" ||
+        n == "tr" || n == "td" || n == "th" || n == "blockquote" ||
+        n == "section" || n == "article" || n == "aside" || n == "main" ||
+        n == "table" || n == "fieldset" || n == "dl" || n == "dd" || n == "dt") {
+        commit();
+        return;
+    }
+    if (n.size() == 2 && n[0] == 'h' && n[1] >= '1' && n[1] <= '6') {
+        commit();
+        heading_ = n[1] - '0';
+        return;
+    }
+    if (n == "a") {
+        commit();
+        href_ = href;
+        return;
+    }
+    if (n == "b" || n == "strong") { commit(); bold_++; return; }
+    if (n == "i" || n == "em" || n == "cite") { commit(); italic_++; return; }
+    if (n == "u" || n == "ins") { commit(); under_++; return; }
+    if (n == "center") { commit(); center_++; return; }
+    if (n == "marquee") { commit(); marquee_ = true; return; }
+    if (n == "font" || n == "pre") { commit(); return; }
+    // all other tags are ignored
+}
+
+void HTMLParser::handle_close(const std::string &n) {
+    if (in_skip_) {
+        if (n == skip_name_) in_skip_ = false;
+        return;
+    }
+    if (n == "title") { in_title_ = false; return; }
+    if (n == "a") { commit(); href_.clear(); return; }
+    if (n == "b" || n == "strong") { commit(); if (bold_) bold_--; return; }
+    if (n == "i" || n == "em" || n == "cite") { commit(); if (italic_) italic_--; return; }
+    if (n == "u" || n == "ins") { commit(); if (under_) under_--; return; }
+    if (n == "center") { commit(); if (center_) center_--; return; }
+    if (n == "marquee") { commit(); marquee_ = false; return; }
+    if (n == "div" || n == "header" || n == "footer" || n == "nav") {
+        commit();
+        if (!stack_indices_.empty()) stack_indices_.pop_back();
+        return;
+    }
+    if (n.size() == 2 && n[0] == 'h' && n[1] >= '1' && n[1] <= '6') {
+        commit();
+        heading_ = 0;
+        return;
+    }
+}
