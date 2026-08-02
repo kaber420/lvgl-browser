@@ -317,7 +317,11 @@ void Browser::opt_dropdown_cb(lv_event_t *e) {
     lv_obj_t *dd = (lv_obj_t *)lv_event_get_target(e);
     uint16_t idx = lv_dropdown_get_selected(dd);
     if (idx == 1) {
-        self->set_status("Navegador Retro ESP32");
+        lv_obj_t * mbox = lv_msgbox_create(lv_screen_active());
+        lv_msgbox_add_title(mbox, "Acerca de");
+        lv_msgbox_add_text(mbox, "Navegador Retro ESP32\n\nRepositorio: https://github.com/kaber420/lvgl-browser\n\nAutor: Fco Ivan Romero Guzman\n\nLicencia: MIT");
+        lv_msgbox_add_close_button(mbox);
+        self->set_status("Mostrando Acerca de...");
     }
     lv_dropdown_set_selected(dd, 0);
 }

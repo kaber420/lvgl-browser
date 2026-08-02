@@ -68,6 +68,34 @@ HtmlBlock *HTMLParser::get_current_node() {
     return cur;
 }
 
+void HTMLParser::open_container(HtmlBlock::Type type, const std::string &bgcolor,
+                                const std::string &align, const std::string &width,
+                                const std::string &height, bool bold) {
+    commit();
+    HtmlBlock b(type);
+    if (!bgcolor.empty()) {
+        b.bg = parse_hex_color(bgcolor);
+        b.has_bg = true;
+    }
+    b.align = align;
+    b.width = width;
+    b.height = height;
+    b.bold = bold;
+    if (stack_indices_.empty()) {
+        page_->blocks.push_back(b);
+        stack_indices_.push_back(page_->blocks.size() - 1);
+    } else {
+        HtmlBlock *parent = get_current_node();
+        parent->children.push_back(b);
+        stack_indices_.push_back(parent->children.size() - 1);
+    }
+}
+
+void HTMLParser::close_container() {
+    commit();
+    if (!stack_indices_.empty()) stack_indices_.pop_back();
+}
+
 void HTMLParser::reset() {
     page_ = nullptr;
     cur_.clear();
@@ -87,6 +115,7 @@ void HTMLParser::parse(const char *html, size_t len, ParsedPage &out) {
     page_ = &out;
     out.blocks.clear();
     out.title.clear();
+    out.body_bg_url.clear();
 
     const char *p = html;
     const char *end = html + len;
@@ -220,26 +249,40 @@ void HTMLParser::handle_tag(const char *s, const char *e) {
     std::string name = lower(std::string(s, t));
     if (name.empty()) return;
 
-    std::string href, src, alt, bgcolor;
+    std::string href, src, alt, bgcolor, align, width, height, background;
     if (name == "a") href = attr(s, e, "href");
     if (name == "img") {
         src = attr(s, e, "src");
         alt = attr(s, e, "alt");
         if (alt.empty()) alt = "Imagen";
     }
-    if (name == "div" || name == "header" || name == "footer" || name == "nav")
+    if (name == "body") background = attr(s, e, "background");
+    if (name == "div" || name == "header" || name == "footer" || name == "nav" ||
+        name == "table" || name == "tr" || name == "td" || name == "th")
         bgcolor = attr(s, e, "bgcolor");
-    handle_open(name, href, src, alt, bgcolor);
+    if (name == "div" || name == "center" || name == "table" || name == "tr" ||
+        name == "td" || name == "th") {
+        align = attr(s, e, "align");
+        width = attr(s, e, "width");
+        height = attr(s, e, "height");
+    }
+    handle_open(name, href, src, alt, bgcolor, align, width, height, background);
 }
 
 void HTMLParser::handle_open(const std::string &n, const std::string &href,
                              const std::string &src, const std::string &alt,
-                             const std::string &bgcolor) {
+                             const std::string &bgcolor, const std::string &align,
+                             const std::string &width, const std::string &height,
+                             const std::string &background) {
     if (in_skip_) return;
     if (n == "script" || n == "style" || n == "noscript" || n == "template" ||
         n == "svg" || n == "iframe" || n == "textarea" || n == "select") {
         in_skip_ = true;
         skip_name_ = n;
+        return;
+    }
+    if (n == "body") {
+        if (!background.empty()) page_->body_bg_url = background;
         return;
     }
     if (n == "title") {
@@ -271,26 +314,28 @@ void HTMLParser::handle_open(const std::string &n, const std::string &href,
         return;
     }
     if (n == "div" || n == "header" || n == "footer" || n == "nav") {
-        commit();
-        HtmlBlock div(HtmlBlock::BLOCK_DIV);
-        if (!bgcolor.empty()) {
-            div.bg = parse_hex_color(bgcolor);
-            div.has_bg = true;
-        }
-        if (stack_indices_.empty()) {
-            page_->blocks.push_back(div);
-            stack_indices_.push_back(page_->blocks.size() - 1);
-        } else {
-            HtmlBlock *parent = get_current_node();
-            parent->children.push_back(div);
-            stack_indices_.push_back(parent->children.size() - 1);
-        }
+        open_container(HtmlBlock::BLOCK_DIV, bgcolor, align, width, height);
+        return;
+    }
+    if (n == "table") {
+        open_container(HtmlBlock::BLOCK_TABLE, bgcolor, align, width, height);
+        return;
+    }
+    if (n == "tr") {
+        open_container(HtmlBlock::BLOCK_TR, bgcolor, align, width, height);
+        return;
+    }
+    if (n == "td") {
+        open_container(HtmlBlock::BLOCK_TD, bgcolor, align, width, height);
+        return;
+    }
+    if (n == "th") {
+        open_container(HtmlBlock::BLOCK_TD, bgcolor, align, width, height, true);
         return;
     }
     if (n == "p" || n == "li" || n == "ul" || n == "ol" ||
-        n == "tr" || n == "td" || n == "th" || n == "blockquote" ||
-        n == "section" || n == "article" || n == "aside" || n == "main" ||
-        n == "table" || n == "fieldset" || n == "dl" || n == "dd" || n == "dt") {
+        n == "blockquote" || n == "section" || n == "article" || n == "aside" ||
+        n == "main" || n == "fieldset" || n == "dl" || n == "dd" || n == "dt") {
         commit();
         return;
     }

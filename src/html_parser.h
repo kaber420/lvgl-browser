@@ -14,12 +14,19 @@ struct HtmlBlock {
         BLOCK_HR,
         BLOCK_MARQUEE,
         BLOCK_BR,
-        BLOCK_DIV
+        BLOCK_DIV,
+        BLOCK_TABLE,
+        BLOCK_TR,
+        BLOCK_TD,
+        BLOCK_CENTER
     } type = BLOCK_TEXT;
 
     std::string text;   // display text (entities decoded)
     std::string href;   // target URL for LINK blocks
     std::string src;    // source URL for IMG blocks
+    std::string align;  // align attribute (center/left/right)
+    std::string width;  // width attribute (px or %)
+    std::string height; // height attribute (px or %)
     uint8_t level = 0;  // heading level 1..6
     bool bold = false;
     bool italic = false;
@@ -36,7 +43,8 @@ struct HtmlBlock {
 
 struct ParsedPage {
     std::vector<HtmlBlock> blocks;
-    std::string title;  // from <title>
+    std::string title;        // from <title>
+    std::string body_bg_url;  // from <body background="...">
 
     bool empty() const { return blocks.empty(); }
 };
@@ -68,7 +76,14 @@ private:
     size_t handle_entity(const char *p, const char *semi);
     void handle_tag(const char *s, const char *e);
     void handle_open(const std::string &name, const std::string &href,
-                     const std::string &src, const std::string &alt, 
-                     const std::string &bgcolor);
+                     const std::string &src, const std::string &alt,
+                     const std::string &bgcolor, const std::string &align,
+                     const std::string &width, const std::string &height,
+                     const std::string &background);
     void handle_close(const std::string &name);
+
+    void open_container(HtmlBlock::Type type, const std::string &bgcolor,
+                        const std::string &align, const std::string &width,
+                        const std::string &height, bool bold = false);
+    void close_container();
 };
