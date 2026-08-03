@@ -574,8 +574,11 @@ void Browser::render_block(const HtmlBlock &b) {
         render_marquee(b);
         return;
     }
-    if (b.type == HtmlBlock::BLOCK_DIV) {
-        render_div(b, content_);
+    if (b.type == HtmlBlock::BLOCK_DIV || 
+        b.type == HtmlBlock::BLOCK_TABLE || 
+        b.type == HtmlBlock::BLOCK_TR || 
+        b.type == HtmlBlock::BLOCK_TD) {
+        render_container(b, content_);
         return;
     }
 
@@ -639,27 +642,70 @@ void Browser::render_marquee(const HtmlBlock &b) {
     lv_anim_start(&a);
 }
 
-void Browser::render_div(const HtmlBlock &b, lv_obj_t *parent) {
+void Browser::render_container(const HtmlBlock &b, lv_obj_t *parent) {
+    if (b.type == HtmlBlock::BLOCK_TEXT || b.type == HtmlBlock::BLOCK_HEADING) {
+        if (!b.text.empty()) {
+            lv_obj_t *l = lv_label_create(parent);
+            lv_obj_set_width(l, lv_pct(100));
+            lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
+            
+            if (b.text_align == "center" || b.align == "center" || b.center) {
+                lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
+            } else if (b.text_align == "right" || b.align == "right") {
+                lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
+            }
+            
+            lv_label_set_text(l, b.text.c_str());
+            lv_obj_set_style_text_font(l, b.bold ? &lv_font_montserrat_16 : &lv_font_montserrat_14, 0);
+            
+            uint32_t txt_color = 0xFFFFFF;
+            if (b.has_fg) txt_color = b.fg;
+            else if (b.has_bg) txt_color = is_dark(b.bg) ? 0xFFFFFF : 0x000000;
+            lv_obj_set_style_text_color(l, lv_color_hex(txt_color), 0);
+        }
+        return;
+    }
+
     lv_obj_t *box = lv_obj_create(parent);
-    lv_obj_set_width(box, lv_pct(100));
-    lv_obj_set_style_border_width(box, 0, 0);
+    lv_obj_set_height(box, LV_SIZE_CONTENT);
+    lv_obj_set_style_border_width(box, b.border_width, 0);
+    if (b.border_width > 0) {
+        lv_obj_set_style_border_color(box, lv_color_hex(b.border_color), 0);
+    }
     lv_obj_set_style_radius(box, 0, 0);
-    lv_obj_set_style_pad_all(box, 4, 0);
+    lv_obj_set_style_pad_all(box, b.padding, 0);
     lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
     lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+
+    if (b.type == HtmlBlock::BLOCK_TR) {
+        lv_obj_set_width(box, lv_pct(100));
+        lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    } else if (b.type == HtmlBlock::BLOCK_TD) {
+        if (!b.width.empty() && b.width.find("%") == std::string::npos) {
+            lv_obj_set_width(box, atoi(b.width.c_str()));
+        } else if (!b.width.empty() && b.width.find("%") != std::string::npos) {
+            lv_obj_set_width(box, lv_pct(atoi(b.width.c_str())));
+        } else {
+            lv_obj_set_flex_grow(box, 1);
+        }
+        lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    } else { // BLOCK_DIV or BLOCK_TABLE
+        lv_obj_set_width(box, lv_pct(100));
+        lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    }
 
     if (b.has_bg) {
         lv_obj_set_style_bg_color(box, lv_color_hex(b.bg), 0);
         lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
     }
 
-    bool has_text = !b.text.empty();
     bool has_children = !b.children.empty();
 
-    // Auto-detect columns: exactly 2 children that are both DIVs
-    bool is_cols = has_children && b.children.size() == 2
+    // Auto-detect columns legacy logic only for DIV
+    bool is_cols = b.type == HtmlBlock::BLOCK_DIV && has_children && b.children.size() == 2
                    && b.children[0].type == HtmlBlock::BLOCK_DIV
                    && b.children[1].type == HtmlBlock::BLOCK_DIV;
 
@@ -675,22 +721,11 @@ void Browser::render_div(const HtmlBlock &b, lv_obj_t *parent) {
             lv_obj_clear_flag(col, LV_OBJ_FLAG_SCROLLABLE);
             lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
             lv_obj_set_flex_align(col, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-            render_div(child, col);
+            render_container(child, col);
         }
     } else {
-        if (has_text) {
-            lv_obj_t *l = lv_label_create(box);
-            lv_obj_set_width(l, lv_pct(100));
-            lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
-            lv_label_set_text(l, b.text.c_str());
-            lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
-            lv_obj_set_style_text_color(l,
-                b.has_bg ? (is_dark(b.bg) ? lv_color_hex(0xFFFFFF) : lv_color_hex(0x000000))
-                         : lv_color_hex(0x000000), 0);
-            if (b.bold) lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
-        }
         for (const auto &child : b.children) {
-            render_div(child, box);
+            render_container(child, box);
         }
     }
 }

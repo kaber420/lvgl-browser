@@ -74,7 +74,7 @@ private:
     void handle_response(const std::string &body, int code, const std::string &final_url, bool ok);
     void render(const ParsedPage &page);
     void render_block(const HtmlBlock &b);
-    void render_div(const HtmlBlock &b, lv_obj_t *parent);
+    void render_container(const HtmlBlock &b, lv_obj_t *parent);
     void render_marquee(const HtmlBlock &b);
     void set_status(const std::string &s);
     void set_addr(const std::string &s);

@@ -2,240 +2,107 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>~*Mi Página Cool*~</title>
+    <title>Dashboard OS</title>
     <style>
         body {
-            background-color: #ff69b4;
-            background-image: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><rect fill="%23ff1493" width="100" height="100" opacity="0.3"/></svg>');
-            font-family: "Comic Sans MS", "Chalkboard SE", cursive;
-            color: #00ffff;
-            margin: 0;
-            padding: 10px;
+            background-color: #0d1117;
         }
+        
         .header {
-            background: linear-gradient(45deg, #ff00ff, #00ffff, #ffff00, #00ff00);
-            border: 4px dashed #ff0000;
+            background-color: #161b22;
+            border: 2px solid #58a6ff;
             padding: 10px;
             text-align: center;
-            margin-bottom: 10px;
         }
-        .header h1 {
-            color: #ffff00;
-            text-shadow: 3px 3px #ff0000, -2px -2px #0000ff;
-            font-size: 1.5em;
-            animation: blink 1s infinite;
-        }
-        @keyframes blink {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.5; }
-        }
-        .nav {
-            background-color: #9400d3;
-            border: 3px ridge #ffd700;
+
+        .terminal {
+            background-color: #000000;
+            border: 1px solid #3fb950;
             padding: 5px;
-            margin-bottom: 10px;
-        }
-        .nav a {
-            color: #00ff00;
-            text-decoration: none;
-            font-weight: bold;
-            display: block;
-            padding: 5px;
-            border-bottom: 1px dotted #ff69b4;
-        }
-        .nav a:hover {
-            color: #ff0000;
-            background-color: #000080;
-        }
-        .content {
-            background-color: #000080;
-            border: 5px double #ff69b4;
-            padding: 10px;
-            margin-bottom: 10px;
-        }
-        .content h2 {
-            color: #ff00ff;
             text-align: center;
-            font-size: 1.2em;
         }
-        .content p {
-            color: #00ffff;
-            font-size: 0.9em;
-            line-height: 1.4;
-        }
-        .sidebar {
-            background-color: #8b0000;
-            border: 3px groove #00ff00;
+
+        .card {
+            background-color: #161b22;
+            border: 1px solid #30363d;
             padding: 8px;
-            margin-bottom: 10px;
         }
-        .sidebar h3 {
-            color: #ffff00;
+
+        .table-container {
+            background-color: #0d1117;
+            padding: 5px;
+        }
+
+        .cell-title {
+            background-color: #21262d;
+            border: 1px solid #30363d;
+            padding: 5px;
             text-align: center;
-            font-size: 1em;
         }
-        .sidebar ul {
-            list-style: none;
-            padding: 0;
+
+        .cell-data {
+            background-color: #161b22;
+            border: 1px solid #30363d;
+            padding: 10px;
+            text-align: center;
         }
-        .sidebar li {
-            padding: 3px;
-            border-bottom: 1px solid #ff69b4;
-        }
-        .sidebar li::before {
-            content: "★ ";
-            color: #ff00ff;
-        }
+
         .footer {
-            background-color: #2e8b57;
-            border: 3px ridge #daa520;
-            padding: 8px;
-            text-align: center;
-            font-size: 0.8em;
-            color: #ffffff;
-        }
-        .blink {
-            animation: blink 0.8s infinite;
-        }
-        .marquee {
-            background-color: #000;
-            color: #0f0;
-            padding: 5px;
-            overflow: hidden;
-            white-space: nowrap;
-        }
-        .marquee span {
-            display: inline-block;
-            animation: marquee 8s linear infinite;
-        }
-        @keyframes marquee {
-            0% { transform: translateX(100%); }
-            100% { transform: translateX(-100%); }
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 10px 0;
-        }
-        td {
-            border: 2px solid #ff00ff;
+            background-color: #0d1117;
             padding: 5px;
             text-align: center;
-            color: #ffff00;
-        }
-        .guestbook {
-            background: #4b0082;
-            border: 2px dashed #00ffff;
-            padding: 8px;
-            margin: 10px 0;
-        }
-        .guestbook h3 {
-            color: #ff69b4;
-            text-align: center;
-        }
-        .counter {
-            text-align: center;
-            margin: 10px 0;
-            color: #00ff00;
-        }
-        .webring {
-            background: #006400;
-            border: 3px ridge #ff1493;
-            padding: 5px;
-            text-align: center;
-            margin: 10px 0;
-        }
-        .webring a {
-            color: #ffd700;
-            margin: 0 5px;
         }
     </style>
 </head>
 <body>
     <div class="header">
-        <h1>~*~ Bienvenidos a Mi Página ~*~</h1>
-        <p style="color: #fff; font-size: 0.8em;">La página más cool de internet</p>
+        <h1 style="color: #58a6ff;">CONTROL CENTRAL</h1>
+        <p style="color: #c9d1d9;">Motor Pseudo-HTML V3</p>
     </div>
 
-    <div class="marquee">
-        <span>★ ☆ ★ ¡¡Bienvenidos a mi página personal! ★ ☆ ★ Actualizada el 15/03/2001 ★ ☆ ★ No olvides visitar mi libro de visitas ★ ☆ ★</span>
+    <div class="terminal">
+        <p style="color: #3fb950;">>>> SISTEMA EN LÍNEA ... RENDIMIENTO ÓPTIMO <<<</p>
     </div>
 
-    <div class="nav">
-        <a href="#">🏠 Inicio</a>
-        <a href="#">👤 Sobre Mí</a>
-        <a href="#">🖼️ Mis Fotos</a>
-        <a href="#">🔗 Links Cool</a>
-        <a href="#">✉️ Email Me!</a>
-        <a href="#">📖 Libro de Visitas</a>
+    <div class="card">
+        <h2 style="color: #ff7b72;">Alertas Activas</h2>
+        <p style="color: #8b949e;">No se detectaron anomalías en el núcleo principal.</p>
     </div>
 
-    <div class="content">
-        <h2>~*~ Mis Noticias ~*~</h2>
-        <p>¡Hola a todos! Esta es mi primera página en internet. Estoy muy emocionado de tener mi propio sitio web. Es súper cool!!!</p>
-        <p>Última actualización: Ya agregué mi colección de GIFs animados. ¡Pásense a verlos!</p>
-        <p class="blink" style="color: #ff0;">>>> ¡¡ESTA PÁGINA FUNCIONA MEJOR CON NETSCAPE NAVIGATOR!! <<<</p>
+    <div class="table-container">
+        <table>
+            <tr>
+                <td class="cell-title"><p style="color: #c9d1d9;">TEMPERATURA</p></td>
+                <td class="cell-title"><p style="color: #c9d1d9;">CPU</p></td>
+                <td class="cell-title"><p style="color: #c9d1d9;">MEMORIA</p></td>
+            </tr>
+            <tr>
+                <td class="cell-data"><p style="color: #ff7b72;">45°C</p></td>
+                <td class="cell-data"><p style="color: #3fb950;">12%</p></td>
+                <td class="cell-data"><p style="color: #d2a8ff;">84%</p></td>
+            </tr>
+        </table>
     </div>
-
-    <div class="sidebar">
-        <h3>~*~ Links Cool ~*~</h3>
-        <ul>
-            <li><a href="#" style="color: #00ffff;">Mi Perfil de Messenger</a></li>
-            <li><a href="#" style="color: #00ffff;">Pagina de Anime</a></li>
-            <li><a href="#" style="color: #00ffff;">Juegos Online</a></li>
-            <li><a href="#" style="color: #00ffff;">Música para Descargar</a></li>
-            <li><a href="#" style="color: #00ffff;">Clips de Bob Esponja</a></li>
-        </ul>
-    </div>
-
-    <div class="content">
-        <h2>~*~ Mis Poesías ~*~</h2>
-        <p style="font-style: italic;">"Las estrellas brillan en el cielo,<br>
-        y yo pienso en ti mi amor,<br>
-        eres la luz de mis ojos,<br>
-        mi eterno y fiel corazón."</p>
-        <p style="text-align: right; color: #ff69b4;">- Escrito por mí :)</p>
-    </div>
-
-    <table>
-        <tr>
-            <td style="background-color: #ff1493;">Lunes</td>
-            <td style="background-color: #ff69b4;">Internet</td>
-        </tr>
-        <tr>
-            <td style="background-color: #da70d6;">Martes</td>
-            <td style="background-color: #ba55d3;">Videojuegos</td>
-        </tr>
-        <tr>
-            <td style="background-color: #9370db;">Miércoles</td>
-            <td style="background-color: #8a2be2;">Anime</td>
-        </tr>
-    </table>
-
-    <div class="guestbook">
-        <h3>~*~ Libro de Visitas ~*~</h3>
-        <p style="color: #00ff00; font-size: 0.9em;">Deja un mensaje para mí!</p>
-        <p style="color: #ffff00; font-size: 0.8em;">Último mensaje: "¡Tu página es genial! - AnimeFan2001"</p>
-        <p style="color: #ffff00; font-size: 0.8em;">Mensajes: 1337</p>
-    </div>
-
-    <div class="counter">
-        <p>Visitas: <span style="background: #000; padding: 2px 8px; color: #0f0; font-family: monospace;">001337</span></p>
-    </div>
-
-    <div class="webring">
-        <p style="color: #fff; font-size: 0.8em;">~*~ Anime Webring ~*~</p>
-        <a href="#">← Anterior</a>
-        <a href="#">Aleatorio</a>
-        <a href="#">Siguiente →</a>
+    
+    <div class="table-container">
+        <table>
+            <tr>
+                <td class="cell-title"><p style="color: #c9d1d9;">ESTADO DE RED</p></td>
+                <td class="cell-data" style="background-color: #2ea043;"><p style="color: #ffffff;">CONECTADO</p></td>
+            </tr>
+            <tr>
+                <td class="cell-title"><p style="color: #c9d1d9;">LATENCIA (PING)</p></td>
+                <td class="cell-data"><p style="color: #3fb950;">14 ms</p></td>
+            </tr>
+            <tr>
+                <td class="cell-title"><p style="color: #c9d1d9;">ANCHO DE BANDA</p></td>
+                <td class="cell-data"><p style="color: #58a6ff;">150 Mbps</p></td>
+            </tr>
+        </table>
     </div>
 
     <div class="footer">
-        <p>© 2001 Mi Página Personal. Todos los derechos reservados.</p>
-        <p>Hecho con ❤️ en Microsoft FrontPage</p>
-        <p style="font-size: 0.7em;">Este sitio funciona mejor con 800x600</p>
-        <p class="blink" style="color: #ff0;">¡¡No olvides agregar esta página a tus favoritos!!</p>
+        <p style="color: #8b949e;">Renderizado por LVGL Flexbox Engine</p>
     </div>
 </body>
 </html>

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Arduino.h>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -33,9 +34,15 @@ struct HtmlBlock {
     bool underline = false;
     bool center = false;
 
-    uint32_t bg = 0xFFFFFF;    // background color from bgcolor attr
-    bool has_bg = false;       // true if bgcolor was specified
-    std::vector<HtmlBlock> children;  // nested blocks inside a div
+    uint32_t bg = 0xFFFFFF;
+    bool has_bg = false;
+    uint32_t fg = 0x000000;
+    bool has_fg = false;
+    uint32_t border_color = 0x000000;
+    uint8_t border_width = 0;
+    uint8_t padding = 4;
+    std::string text_align = "";
+    std::vector<HtmlBlock> children;
 
     HtmlBlock() = default;
     HtmlBlock(Type t) : type(t) {}
@@ -45,6 +52,8 @@ struct ParsedPage {
     std::vector<HtmlBlock> blocks;
     std::string title;        // from <title>
     std::string body_bg_url;  // from <body background="...">
+    uint32_t body_bgcolor = 0xFFFFFF;  // from <body bgcolor="#xxx">
+    bool body_has_bgcolor = false;
 
     bool empty() const { return blocks.empty(); }
 };
@@ -75,15 +84,28 @@ private:
     void add_char(char c);
     size_t handle_entity(const char *p, const char *semi);
     void handle_tag(const char *s, const char *e);
-    void handle_open(const std::string &name, const std::string &href,
+    void handle_open(const std::string &name, const std::string &cls, const std::string &href,
                      const std::string &src, const std::string &alt,
-                     const std::string &bgcolor, const std::string &align,
+                     const std::string &bgcolor, const std::string &fgcolor,
+                     const std::string &align,
                      const std::string &width, const std::string &height,
                      const std::string &background);
     void handle_close(const std::string &name);
 
-    void open_container(HtmlBlock::Type type, const std::string &bgcolor,
-                        const std::string &align, const std::string &width,
-                        const std::string &height, bool bold = false);
+    void open_container(HtmlBlock::Type type, const std::string &cls, const std::string &bgcolor,
+                        const std::string &fgcolor, const std::string &align,
+                        const std::string &width, const std::string &height, bool bold = false);
     void close_container();
+    void parse_css(const std::string &css);
+
+    std::string style_text_;
+    struct CssClass {
+        std::string bg;
+        std::string fg;
+        std::string border_color;
+        uint8_t border_width = 0;
+        uint8_t padding = 4;
+        std::string text_align;
+    };
+    std::map<std::string, CssClass> classes_;
 };
