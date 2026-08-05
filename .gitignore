@@ -28,3 +28,39 @@
 .clangd/
 .cache/
 compile_commands.json
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+.pytest_cache/
+
+# Playwright / Browsers
+raw_profile/
+ff_profile/
+test-results/
+
+# Editor / OS / Backups
+*~
+*.bak
+.DS_Store
+
