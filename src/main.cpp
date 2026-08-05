@@ -67,10 +67,31 @@ void touch_read_cb(lv_indev_t *indev, lv_indev_data_t *data) {
     }
 }
 
+static int flush_dbg = 0;
 void my_disp_flush(lv_display_t *display, const lv_area_t *area, uint8_t *px_map) {
     uint32_t w = (area->x2 - area->x1 + 1);
     uint32_t h = (area->y2 - area->y1 + 1);
-    g->draw16bitRGBBitmap(area->x1, area->y1, (uint16_t *)px_map, w, h);
+    if (flush_dbg < 2) {
+        uint16_t *px = (uint16_t *)px_map;
+        uint32_t total = w * h;
+        Serial.printf("[flush] area=(%d,%d)-(%d,%d) %ux%u\n", area->x1, area->y1, area->x2, area->y2, w, h);
+        for (int y = 0; y < (int)h && y < 480; y += 40) {
+            uint32_t off = y * w;
+            if (off + 4 < total) {
+                Serial.printf("  y=%d: ", y);
+                for (int i = 0; i < 4; i++) Serial.printf("0x%04X ", px[off + i]);
+                Serial.println();
+            }
+        }
+        flush_dbg++;
+    }
+    // Bypass draw16bitRGBBitmap — send directly to bus like fillScreen does
+    bus->beginWrite();
+    bus->writeC8D16D16(0x2A, area->x1, area->x2); // CASET
+    bus->writeC8D16D16(0x2B, area->y1, area->y2); // RASET
+    bus->writeCommand(0x2C); // RAMWR
+    bus->writePixels((uint16_t *)px_map, w * h);
+    bus->endWrite();
     lv_display_flush_ready(display);
 }
 
@@ -185,7 +206,29 @@ void setup() {
         while (1) delay(1000);
     }
     g->setRotation(0);
+
+    // Set COLMOD to RGB565 (0x55) — AXS15231B init doesn't include it
+    bus->beginWrite();
+    bus->writeCommand(0x3A);
+    bus->write(0x55);
+    bus->endWrite();
+    delay(10);
+
     g->fillScreen(RGB565_BLACK);
+    delay(500);
+    // Color test - fill entire screen with each color
+    g->fillScreen(0xF800);  // Red
+    delay(1500);
+    g->fillScreen(0x07E0);  // Green
+    delay(1500);
+    g->fillScreen(0x001F);  // Blue
+    delay(1500);
+    g->fillScreen(0xFFFF);  // White
+    delay(1500);
+    g->fillScreen(0x0000);  // Black
+    delay(1500);
+    g->fillScreen(0xC618);  // Grey
+    delay(1500);
     Serial.println("Display OK");
 
     Wire.begin(TOUCH_SDA, TOUCH_SCL);

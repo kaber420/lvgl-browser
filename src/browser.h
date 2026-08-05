@@ -9,13 +9,18 @@
 #include <string>
 #include <vector>
 
-#include "html_parser.h"
+#include "tlv_parser.h"
 
 struct Url {
     std::string scheme;
     std::string host;
     std::string port;
     std::string path;
+};
+
+struct InputData {
+    std::string action;
+    std::string param;
 };
 
 bool parse_url(const std::string &u, Url &out);
@@ -72,10 +77,7 @@ private:
 
     void load_url(const std::string &url);
     void handle_response(const std::string &body, int code, const std::string &final_url, bool ok);
-    void render(const ParsedPage &page);
-    void render_block(const HtmlBlock &b);
-    void render_container(const HtmlBlock &b, lv_obj_t *parent);
-    void render_marquee(const HtmlBlock &b);
+    void render_tlv(const std::vector<uint8_t> &payload);
     void set_status(const std::string &s);
     void set_addr(const std::string &s);
     
@@ -89,6 +91,9 @@ private:
     HttpFetcher fetcher_;
     std::set<std::string> visited_;
     std::map<lv_obj_t *, std::string> link_map_;
+    std::map<lv_obj_t *, InputData> inputs_;
+    std::map<std::string, std::vector<uint8_t>> cache_; // Caché en PSRAM
+    std::vector<std::string> cache_lru_; // Límite para evitar OOM
 
     struct ImageRequest {
         lv_obj_t *img_obj;

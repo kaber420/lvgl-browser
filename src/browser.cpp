@@ -32,6 +32,21 @@ static bool is_dark(uint32_t rgb) {
 // URL helpers
 // ---------------------------------------------------------------------------
 
+std::string url_encode(const std::string &value) {
+    std::string escaped;
+    escaped.reserve(value.length());
+    for (char c : value) {
+        if (isalnum(c) || c == '-' || c == '_' || c == '.' || c == '~') {
+            escaped += c;
+        } else {
+            char buf[4];
+            snprintf(buf, sizeof(buf), "%%%02X", (unsigned char)c);
+            escaped += buf;
+        }
+    }
+    return escaped;
+}
+
 bool parse_url(const std::string &u, Url &out) {
     size_t sp = u.find("://");
     if (sp == std::string::npos) return false;
@@ -93,85 +108,78 @@ std::string resolve_url(const std::string &base, const std::string &ref) {
 
 
 
+// IP Del Servidor Python (Ajusta esta IP a la de tu computadora local)
+#define GATEWAY_IP "192.168.66.254"
+#define GATEWAY_PORT 8080
+
 bool http_get(const std::string &url, std::string &body, int &code, std::string &final_url) {
-    Serial.printf("[http_get] Starting HTTPClient request for: %s\n", url.c_str());
+    Serial.printf("[http_get] Conectando a GATEWAY TCP %s:%d para URL: %s\n", GATEWAY_IP, GATEWAY_PORT, url.c_str());
     final_url = url;
     body.clear();
 
-    std::string current_url = url;
-    for (int attempt = 0; attempt < 5; attempt++) {
-        Url u;
-        if (!parse_url(current_url, u)) {
-            Serial.printf("[http_get] Failed to parse URL: %s\n", current_url.c_str());
-            return false;
-        }
-
-        WiFiClientSecure clientSecure;
-        WiFiClient clientPlain;
-
-        HTTPClient http;
-        http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
-
-        const char *headerKeys[] = {"Location"};
-        http.collectHeaders(headerKeys, 1);
-
-        int httpCode = 0;
-
-        if (u.scheme == "https") {
-            clientSecure.setInsecure();
-            if (!http.begin(clientSecure, current_url.c_str())) {
-                Serial.println("[http_get] http.begin secure failed");
-                return false;
-            }
-        } else {
-            if (!http.begin(clientPlain, current_url.c_str())) {
-                Serial.println("[http_get] http.begin failed");
-                return false;
-            }
-        }
-        http.setUserAgent(g_ua);
-        http.setTimeout(8000);
-        httpCode = http.GET();
-
-        code = httpCode;
-        Serial.printf("[http_get] Attempt %d: GET returned code %d\n", attempt + 1, httpCode);
-
-        if (httpCode < 0) {
-            Serial.printf("[http_get] Connection failed: %s\n", http.errorToString(httpCode).c_str());
-            http.end();
-            return false;
-        }
-
-        // Handle redirect
-        if (httpCode == 301 || httpCode == 302 || httpCode == 303 || httpCode == 307 || httpCode == 308) {
-            std::string loc;
-            if (http.hasHeader("Location")) {
-                loc = http.header("Location").c_str();
-            }
-            if (loc.empty()) {
-                Serial.println("[http_get] Redirect status but no Location header found");
-                http.end();
-                return false;
-            }
-            std::string nu = resolve_url(final_url, loc);
-            Serial.printf("[http_get] Redirecting to: %s\n", nu.c_str());
-            final_url = nu;
-            current_url = nu;
-            http.end();
-            continue;
-        }
-
-        // Success / normal response - Read body
-        String s = http.getString();
-        body.assign(s.c_str(), s.length());
-
-        Serial.printf("[http_get] Request finished. Code: %d, Body size: %u bytes\n", code, (unsigned)body.size());
-        http.end();
-        return true;
+    WiFiClient client;
+    if (!client.connect(GATEWAY_IP, GATEWAY_PORT)) {
+        Serial.println("[http_get] Error: No se pudo conectar al Gateway");
+        return false;
     }
 
-    Serial.println("[http_get] Redirect loop limit exceeded");
-    return false;
+    client.print(url.c_str());
+    client.print("\n");
+
+    uint8_t len_buf[4];
+    size_t read_bytes = 0;
+    uint32_t start_wait = millis();
+    
+    // Bucle robusto de espera (hasta 20 segundos)
+    while (read_bytes < 4 && millis() - start_wait < 20000) {
+        if (client.available()) {
+            len_buf[read_bytes++] = client.read();
+        } else {
+            delay(10);
+        }
+    }
+
+    if (read_bytes != 4) {
+        Serial.println("[http_get] Error leyendo cabecera de longitud (Timeout)");
+        client.stop();
+        return false;
+    }
+
+    uint32_t payload_len = (len_buf[0] << 24) | (len_buf[1] << 16) | (len_buf[2] << 8) | len_buf[3];
+    Serial.printf("[http_get] Esperando %u bytes del Gateway...\n", payload_len);
+
+    if (payload_len == 0 || payload_len > 500000) {
+        client.stop();
+        return false;
+    }
+
+    body.reserve(payload_len);
+    uint32_t received = 0;
+    uint32_t receive_start = millis();
+    
+    // Leer todo el payload (mantener leyendo si hay bytes disponibles, incluso si connected() = false)
+    while (received < payload_len && millis() - receive_start < 15000) {
+        if (client.available()) {
+            body.push_back(client.read());
+            received++;
+        } else if (!client.connected()) {
+            // Si el servidor cerró y ya no hay bytes disponibles, salir
+            break;
+        } else {
+            delay(2);
+        }
+    }
+
+    client.stop();
+    code = 200;
+    Serial.printf("[http_get] Recepcion completada: %u de %u bytes\n", received, payload_len);
+    
+    if (received != payload_len) {
+        Serial.println("[http_get] Advertencia: Payload truncado.");
+        return false;
+    }
+    
+    return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -232,11 +240,15 @@ void Browser::set_addr(const std::string &s) { lv_textarea_set_text(url_textarea
 void Browser::set_status(const std::string &s) { lv_label_set_text(status_, s.c_str()); }
 
 void Browser::begin(lv_obj_t *screen) {
+    lv_obj_set_style_bg_color(screen, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
+
     lv_obj_t *bar = lv_obj_create(screen);
     lv_obj_set_size(bar, 320, TOP_H);
     lv_obj_set_pos(bar, 0, 0);
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(bar, lv_color_hex(0xC0C0C0), 0);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(bar, 0, 0);
     lv_obj_set_style_radius(bar, 0, 0);
     lv_obj_set_style_pad_all(bar, 0, 0);
@@ -280,19 +292,19 @@ void Browser::begin(lv_obj_t *screen) {
     viewport_ = lv_obj_create(screen);
     lv_obj_set_pos(viewport_, 0, TOP_H);
     lv_obj_set_size(viewport_, 320, 480 - TOP_H - BOTTOM_H);
-    lv_obj_set_style_bg_color(viewport_, lv_color_hex(0xC0C0C0), 0);
+    lv_obj_set_style_bg_color(viewport_, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(viewport_, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(viewport_, 0, 0);
     lv_obj_set_style_pad_all(viewport_, 0, 0);
     lv_obj_set_scroll_dir(viewport_, LV_DIR_ALL);
 
     content_ = lv_obj_create(viewport_);
     lv_obj_set_pos(content_, 0, 0);
-    lv_obj_set_size(content_, DESKTOP_W, LV_SIZE_CONTENT);
-    lv_obj_set_style_bg_color(content_, lv_color_hex(0xC0C0C0), 0);
+    lv_obj_set_size(content_, 320, 1000); // Dar un height inicial seguro
+    lv_obj_set_style_bg_color(content_, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_opa(content_, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(content_, 0, 0);
-    lv_obj_set_style_pad_all(content_, CONTENT_PAD, 0);
-    lv_obj_set_flex_flow(content_, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_flex_align(content_, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_set_style_pad_all(content_, 2, 0);
     lv_obj_clear_flag(content_, LV_OBJ_FLAG_SCROLLABLE);
 
     status_ = lv_label_create(screen);
@@ -300,6 +312,7 @@ void Browser::begin(lv_obj_t *screen) {
     lv_obj_set_size(status_, 320, BOTTOM_H);
     lv_label_set_long_mode(status_, LV_LABEL_LONG_CLIP);
     lv_obj_set_style_bg_color(status_, lv_color_hex(0xC0C0C0), 0);
+    lv_obj_set_style_bg_opa(status_, LV_OPA_COVER, 0);
     lv_obj_set_style_border_color(status_, lv_color_hex(0x808080), 0);
     lv_obj_set_style_border_width(status_, 1, 0);
     lv_obj_set_style_text_color(status_, lv_color_hex(0x000000), 0);
@@ -328,8 +341,10 @@ void Browser::opt_dropdown_cb(lv_event_t *e) {
 
 void Browser::ta_event_cb(lv_event_t *e) {
     Browser *self = (Browser *)lv_event_get_user_data(e);
+    lv_obj_t *ta = (lv_obj_t *)lv_event_get_target(e);
     lv_event_code_t code = lv_event_get_code(e);
     if (code == LV_EVENT_FOCUSED || code == LV_EVENT_CLICKED) {
+        lv_keyboard_set_textarea(self->keyboard_, ta);
         lv_obj_remove_flag(self->keyboard_, LV_OBJ_FLAG_HIDDEN);
         lv_obj_move_foreground(self->keyboard_);
     }
@@ -338,15 +353,29 @@ void Browser::ta_event_cb(lv_event_t *e) {
 void Browser::kb_event_cb(lv_event_t *e) {
     Browser *self = (Browser *)lv_event_get_user_data(e);
     lv_event_code_t code = lv_event_get_code(e);
+    lv_obj_t *kb = (lv_obj_t *)lv_event_get_target(e);
+    lv_obj_t *ta = lv_keyboard_get_textarea(kb);
+    
     if (code == LV_EVENT_READY) {
-        std::string new_url = lv_textarea_get_text(self->url_textarea_);
-        self->navigate(new_url);
+        if (ta == self->url_textarea_) {
+            std::string new_url = lv_textarea_get_text(ta);
+            self->navigate(new_url);
+        } else {
+            if (self->inputs_.find(ta) != self->inputs_.end()) {
+                InputData &data = self->inputs_[ta];
+                std::string text = lv_textarea_get_text(ta);
+                std::string query = data.action + "?" + data.param + "=" + url_encode(text);
+                self->navigate(query);
+            }
+        }
         lv_obj_add_flag(self->keyboard_, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_state(self->url_textarea_, LV_STATE_FOCUSED);
+        lv_obj_remove_state(ta, LV_STATE_FOCUSED);
     } else if (code == LV_EVENT_CANCEL) {
         lv_obj_add_flag(self->keyboard_, LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_state(self->url_textarea_, LV_STATE_FOCUSED);
-        lv_textarea_set_text(self->url_textarea_, self->base_url_.c_str());
+        lv_obj_remove_state(ta, LV_STATE_FOCUSED);
+        if (ta == self->url_textarea_) {
+            lv_textarea_set_text(ta, self->base_url_.c_str());
+        }
     }
 }
 
@@ -378,8 +407,25 @@ void Browser::reload() {
 }
 
 void Browser::load_url(const std::string &url) {
-    set_status("Cargando " + host_of(url) + " ...");
+    if (url.rfind("file://", 0) == 0) {
+        std::string path = url.substr(7);
+        if (path.rfind("sdcard", 0) == 0) path = path.substr(6);
+        if (path.empty() || path[0] != '/') path = "/" + path;
+        set_addr(url);
+        if (!load_file(path.c_str())) set_status("Archivo no encontrado");
+        return;
+    }
     set_addr(url);
+    
+    // -- Lógica de Caché en RAM --
+    if (cache_.count(url)) {
+        set_status("Cargado desde Caché (RAM)");
+        base_url_ = url;
+        render_tlv(cache_[url]);
+        return;
+    }
+    
+    set_status("Cargando " + host_of(url) + " ...");
     if (!fetcher_.start(url)) set_status("Error iniciando carga");
 }
 
@@ -455,26 +501,37 @@ void Browser::handle_response(const std::string &body, int code, const std::stri
         return;
     }
     base_url_ = final_url;
-    ParsedPage page;
-    HTMLParser parser;
-    parser.parse(body.c_str(), body.size(), page);
-    title_ = page.title.empty() ? host_of(final_url) : page.title;
+    
+    // Evitar OOM: Límite de 5 páginas en caché
+    if (cache_.count(final_url) == 0) {
+        if (cache_lru_.size() >= 5) {
+            std::string oldest = cache_lru_.front();
+            cache_lru_.erase(cache_lru_.begin());
+            cache_.erase(oldest);
+        }
+        cache_lru_.push_back(final_url);
+    }
+    
+    // Guardar en caché PSRAM
+    std::vector<uint8_t> payload(body.begin(), body.end());
+    cache_[final_url] = payload;
+    
+    title_ = host_of(final_url);
     set_status(title_);
-    Serial.printf("[web] %u bytes -> %u bloques, titulo: %s\n", (unsigned)body.size(),
-                  (unsigned)page.blocks.size(), title_.c_str());
-    render(page);
+    
+    // Todo lo que recibimos ahora es 100% TLV (El Gateway hace el trabajo pesado)
+    Serial.printf("[web] %u bytes TLV recibidos y en cache\n", (unsigned)payload.size());
+    render_tlv(payload);
 }
 
 void Browser::load_html(const char *html, size_t len, const std::string &base) {
     base_url_ = base;
-    ParsedPage page;
-    HTMLParser parser;
-    parser.parse(html, len, page);
-    title_ = page.title.empty() ? "demo" : page.title;
+    title_ = "demo";
     set_addr(base);
     set_status(title_);
-    Serial.printf("[demo] %u bytes -> %u bloques\n", (unsigned)len, (unsigned)page.blocks.size());
-    render(page);
+    
+    std::vector<uint8_t> payload((const uint8_t*)html, (const uint8_t*)html + len);
+    render_tlv(payload);
 }
 
 bool Browser::load_file(const char *path) {
@@ -503,17 +560,15 @@ bool Browser::load_file(const char *path) {
     f.close();
 
     base_url_ = std::string("file://sdcard") + path;
-    ParsedPage page;
-    HTMLParser parser;
-    parser.parse(buf, sz, page);
+    
+    std::vector<uint8_t> payload((uint8_t*)buf, (uint8_t*)buf + sz);
     free(buf);
 
-    title_ = page.title.empty() ? std::string(path) : page.title;
+    title_ = std::string(path);
     set_addr(base_url_);
     set_status(title_);
-    Serial.printf("[sd] %s: %u bytes -> %u bloques\n", path, (unsigned)sz,
-                  (unsigned)page.blocks.size());
-    render(page);
+    
+    render_tlv(payload);
     return true;
 #else
     (void)path;
@@ -532,202 +587,20 @@ void Browser::clear_images() {
     img_fetcher_.reset();
 }
 
-void Browser::render(const ParsedPage &page) {
+void Browser::render_tlv(const std::vector<uint8_t> &payload) {
     clear_images();
     lv_obj_clean(content_);
     link_map_.clear();
-    for (const auto &b : page.blocks) render_block(b);
-}
-
-void Browser::render_block(const HtmlBlock &b) {
-    if (b.type == HtmlBlock::BLOCK_BR) {
-        lv_obj_t *s = lv_obj_create(content_);
-        lv_obj_set_width(s, lv_pct(100));
-        lv_obj_set_height(s, 8);
-        lv_obj_clear_flag(s, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_style_bg_opa(s, LV_OPA_TRANSP, 0);
-        lv_obj_set_style_border_width(s, 0, 0);
-        return;
-    }
-    if (b.type == HtmlBlock::BLOCK_HR) {
-        lv_obj_t *h = lv_obj_create(content_);
-        lv_obj_set_width(h, lv_pct(100));
-        lv_obj_set_height(h, 1);
-        lv_obj_clear_flag(h, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_set_style_bg_color(h, lv_color_hex(0x808080), 0);
-        lv_obj_set_style_border_width(h, 0, 0);
-        return;
-    }
-    if (b.type == HtmlBlock::BLOCK_IMG) {
-        std::string url_lower = b.src;
-        for (auto &c : url_lower) if (c >= 'A' && c <= 'Z') c += 32;
-        bool is_gif = (url_lower.size() >= 4 && url_lower.substr(url_lower.size() - 4) == ".gif");
-        
-        lv_obj_t *img = is_gif ? lv_gif_create(content_) : lv_image_create(content_);
-        lv_obj_set_style_pad_all(img, 4, 0);
-        if (!b.src.empty()) {
-            img_queue_.push_back({img, b.src});
-        }
-        return;
-    }
-    if (b.type == HtmlBlock::BLOCK_MARQUEE) {
-        render_marquee(b);
-        return;
-    }
-    if (b.type == HtmlBlock::BLOCK_DIV || 
-        b.type == HtmlBlock::BLOCK_TABLE || 
-        b.type == HtmlBlock::BLOCK_TR || 
-        b.type == HtmlBlock::BLOCK_TD) {
-        render_container(b, content_);
-        return;
-    }
-
-    lv_obj_t *l = lv_label_create(content_);
-    lv_obj_set_width(l, lv_pct(100));
-    lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
-    lv_label_set_text(l, b.text.c_str());
-
-    const lv_font_t *font = &lv_font_montserrat_14;
-    if (b.type == HtmlBlock::BLOCK_HEADING) {
-        font = (b.level <= 2) ? &lv_font_montserrat_24 : &lv_font_montserrat_16;
-        lv_obj_set_style_margin_top(l, 10, 0);
-        if (b.level >= 4) lv_obj_set_style_margin_top(l, 6, 0);
-    } else {
-        lv_obj_set_style_margin_top(l, 2, 0);
-    }
-    lv_obj_set_style_text_font(l, font, 0);
-
-    if (b.type == HtmlBlock::BLOCK_LINK) {
-        bool vis = !b.href.empty() && visited_.count(b.href) > 0;
-        lv_obj_set_style_text_color(l, lv_color_hex(vis ? 0x551A8B : 0x0000EE), 0);
-        lv_obj_set_style_text_decor(l, LV_TEXT_DECOR_UNDERLINE, 0);
-        if (!b.href.empty()) {
-            lv_obj_add_flag(l, LV_OBJ_FLAG_CLICKABLE);
-            link_map_[l] = b.href;
-            lv_obj_add_event_cb(l, on_click, LV_EVENT_CLICKED, this);
-        }
-    } else {
-        lv_obj_set_style_text_color(l, lv_color_hex(0x000000), 0);
-    }
-
-    if (b.center) lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-}
-
-void Browser::render_marquee(const HtmlBlock &b) {
-    lv_obj_t *c = lv_obj_create(content_);
-    lv_obj_set_width(c, lv_pct(100));
-    lv_obj_set_height(c, 24);
-    lv_obj_clear_flag(c, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_bg_color(c, lv_color_hex(0x000080), 0);
-    lv_obj_set_style_border_width(c, 0, 0);
-    lv_obj_set_style_radius(c, 0, 0);
-    lv_obj_set_style_pad_all(c, 0, 0);
-
-    lv_obj_t *m = lv_label_create(c);
-    lv_label_set_text(m, b.text.c_str());
-    lv_obj_set_style_text_color(m, lv_color_hex(0xFFFF00), 0);
-    lv_obj_set_style_text_font(m, &lv_font_montserrat_14, 0);
-    lv_obj_align(m, LV_ALIGN_LEFT_MID, 0, 0);
-
-    lv_point_t sz;
-    lv_text_get_size(&sz, b.text.c_str(), &lv_font_montserrat_14, 0, 0, LV_COORD_MAX, LV_TEXT_FLAG_NONE);
-
-    lv_anim_t a;
-    lv_anim_init(&a);
-    lv_anim_set_var(&a, m);
-    lv_anim_set_exec_cb(&a, (lv_anim_exec_xcb_t)lv_obj_set_x);
-    lv_anim_set_values(&a, CONTENT_W, -sz.x);
-    lv_anim_set_duration(&a, 3000 + sz.x * 12);
-    lv_anim_set_repeat_count(&a, LV_ANIM_REPEAT_INFINITE);
-    lv_anim_start(&a);
-}
-
-void Browser::render_container(const HtmlBlock &b, lv_obj_t *parent) {
-    if (b.type == HtmlBlock::BLOCK_TEXT || b.type == HtmlBlock::BLOCK_HEADING) {
-        if (!b.text.empty()) {
-            lv_obj_t *l = lv_label_create(parent);
-            lv_obj_set_width(l, lv_pct(100));
-            lv_label_set_long_mode(l, LV_LABEL_LONG_WRAP);
-            
-            if (b.text_align == "center" || b.align == "center" || b.center) {
-                lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-            } else if (b.text_align == "right" || b.align == "right") {
-                lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_RIGHT, 0);
-            }
-            
-            lv_label_set_text(l, b.text.c_str());
-            lv_obj_set_style_text_font(l, b.bold ? &lv_font_montserrat_16 : &lv_font_montserrat_14, 0);
-            
-            uint32_t txt_color = 0xFFFFFF;
-            if (b.has_fg) txt_color = b.fg;
-            else if (b.has_bg) txt_color = is_dark(b.bg) ? 0xFFFFFF : 0x000000;
-            lv_obj_set_style_text_color(l, lv_color_hex(txt_color), 0);
-        }
-        return;
-    }
-
-    lv_obj_t *box = lv_obj_create(parent);
-    lv_obj_set_height(box, LV_SIZE_CONTENT);
-    lv_obj_set_style_border_width(box, b.border_width, 0);
-    if (b.border_width > 0) {
-        lv_obj_set_style_border_color(box, lv_color_hex(b.border_color), 0);
-    }
-    lv_obj_set_style_radius(box, 0, 0);
-    lv_obj_set_style_pad_all(box, b.padding, 0);
-    lv_obj_set_style_bg_opa(box, LV_OPA_TRANSP, 0);
-    lv_obj_clear_flag(box, LV_OBJ_FLAG_SCROLLABLE);
-
-    if (b.type == HtmlBlock::BLOCK_TR) {
-        lv_obj_set_width(box, lv_pct(100));
-        lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    } else if (b.type == HtmlBlock::BLOCK_TD) {
-        if (!b.width.empty() && b.width.find("%") == std::string::npos) {
-            lv_obj_set_width(box, atoi(b.width.c_str()));
-        } else if (!b.width.empty() && b.width.find("%") != std::string::npos) {
-            lv_obj_set_width(box, lv_pct(atoi(b.width.c_str())));
-        } else {
-            lv_obj_set_flex_grow(box, 1);
-        }
-        lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    } else { // BLOCK_DIV or BLOCK_TABLE
-        lv_obj_set_width(box, lv_pct(100));
-        lv_obj_set_flex_flow(box, LV_FLEX_FLOW_COLUMN);
-        lv_obj_set_flex_align(box, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    }
-
-    if (b.has_bg) {
-        lv_obj_set_style_bg_color(box, lv_color_hex(b.bg), 0);
-        lv_obj_set_style_bg_opa(box, LV_OPA_COVER, 0);
-    }
-
-    bool has_children = !b.children.empty();
-
-    // Auto-detect columns legacy logic only for DIV
-    bool is_cols = b.type == HtmlBlock::BLOCK_DIV && has_children && b.children.size() == 2
-                   && b.children[0].type == HtmlBlock::BLOCK_DIV
-                   && b.children[1].type == HtmlBlock::BLOCK_DIV;
-
-    if (is_cols) {
-        lv_obj_set_flex_flow(box, LV_FLEX_FLOW_ROW);
-        for (const auto &child : b.children) {
-            lv_obj_t *col = lv_obj_create(box);
-            lv_obj_set_width(col, lv_pct(50));
-            lv_obj_set_style_border_width(col, 0, 0);
-            lv_obj_set_style_radius(col, 0, 0);
-            lv_obj_set_style_pad_all(col, 4, 0);
-            lv_obj_set_style_bg_opa(col, LV_OPA_TRANSP, 0);
-            lv_obj_clear_flag(col, LV_OBJ_FLAG_SCROLLABLE);
-            lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
-            lv_obj_set_flex_align(col, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-            render_container(child, col);
-        }
-    } else {
-        for (const auto &child : b.children) {
-            render_container(child, box);
-        }
-    }
+    inputs_.clear();
+    
+    lv_obj_set_style_bg_color(viewport_, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_color(content_, lv_color_hex(0x000000), 0);
+    
+    TlvParser::parse_and_render(payload.data(), payload.size(), content_,
+        [this](lv_obj_t* ta, const std::string& action, const std::string& param) {
+            this->inputs_[ta] = {action, param};
+            lv_obj_add_event_cb(ta, Browser::ta_event_cb, LV_EVENT_ALL, this);
+        });
 }
 
 void Browser::on_click(lv_event_t *e) {

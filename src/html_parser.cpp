@@ -156,14 +156,21 @@ void HTMLParser::parse_css(const std::string &css) {
             cls.bg = bg;
         }
 
-        size_t fg_pos = block.find("color:");
-        if (fg_pos != std::string::npos) {
-            size_t v_start = block.find(':', fg_pos) + 1;
+        size_t cpos = 0;
+        while (cpos < block.size()) {
+            size_t found = block.find("color:", cpos);
+            if (found == std::string::npos) break;
+            if (found > 0 && block[found - 1] == '-') {
+                cpos = found + 6;
+                continue;
+            }
+            size_t v_start = found + 6;
             size_t v_end = block.find(';', v_start);
             if (v_end == std::string::npos) v_end = block.size();
             std::string fg = block.substr(v_start, v_end - v_start);
             trim(fg);
             cls.fg = fg;
+            break;
         }
         
         size_t pad_pos = block.find("padding:");
