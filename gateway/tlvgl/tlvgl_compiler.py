@@ -13,24 +13,26 @@ TYPE_ABS_TEXT  = 0x11
 TYPE_ABS_LINK  = 0x12
 TYPE_ABS_INPUT = 0x13
 TYPE_ABS_IMAGE = 0x14
+TYPE_ABS_PANEL = 0x15
 
 # Altura visual de cada componente LVGL (incluye padding interno)
 HEIGHT_MAP = {
     'h1': 32, 'h2': 26, 'h3': 22,
-    'p': 18, 'span': 18,
+    'p': 18, 'span': 18, 'i': 18,
     'a': 28, 'button': 28,
     'input': 32,
+    'div': 0,
 }
 
 STYLE_MAP = {
     'h1': 1, 'h2': 1, 'h3': 1,
-    'p': 0, 'span': 0,
+    'p': 0, 'span': 0, 'i': 2,
 }
 
 # Ancho estimado por carácter (px) según el componente
 CHAR_W = {
     'h1': 16, 'h2': 12, 'h3': 10,
-    'p': 8, 'span': 8,
+    'p': 8, 'span': 8, 'i': 16,
     'a': 9, 'button': 9,
     'input': 8,
 }
@@ -38,122 +40,172 @@ CHAR_W = {
 # Padding horizontal interno del componente
 PAD_X = {
     'h1': 6, 'h2': 6, 'h3': 6,
-    'p': 6, 'span': 6,
+    'p': 6, 'span': 6, 'i': 2,
     'a': 20, 'button': 20,   # botones: padding generoso
     'input': 10,
+    'div': 0,
 }
 
 # Margen exterior entre elemento y borde de pantalla
 MARGIN_X = {
     'h1': 4, 'h2': 4, 'h3': 4,
-    'p': 4, 'span': 4,
+    'p': 4, 'span': 4, 'i': 4,
     'a': 0, 'button': 0,
     'input': 4,
+    'div': 2,
 }
 
 # Margen vertical entre elementos
 MARGIN_Y_AFTER = {
     'h1': 4, 'h2': 4, 'h3': 4,
-    'p': 2, 'span': 2,
+    'p': 2, 'span': 2, 'i': 2,
     'a': 6, 'button': 6,
     'input': 6,
+    'div': 4,
 }
 
 # Tags que no generan elemento visual (solo contenedor)
-SKIP_TAGS = {'html', 'head', 'body', 'div', 'section', 'article',
+SKIP_TAGS = {'html', 'head', 'body', 'section', 'article',
              'main', 'nav', 'header', 'footer', 'script', 'style',
              'meta', 'link', 'title', 'noscript', 'form', 'ul', 'ol', 'li'}
 
+def parse_style(style_str):
+    styles = {}
+    if not style_str:
+        return styles
+    for part in style_str.split(';'):
+        if ':' in part:
+            k, v = part.split(':', 1)
+            styles[k.strip()] = v.strip()
+    return styles
 
-def _estimate_layout(tag: str, texto: str, screen_w: int):
-    """
-    Calcula x, w para un elemento dado el tag y el texto.
+def parse_px(val_str, default=0):
+    try:
+        return int(val_str.replace('px', '').strip())
+    except:
+        return default
 
-    - Labels (h1-h3, p, span): ancho total disponible con margen lateral.
-    - Botones (a, button):      ancho auto basado en texto, centrado en pantalla.
-    - Inputs:                   ancho total con margen lateral.
-    """
-    mx = MARGIN_X[tag]
-    px = PAD_X[tag]
+def _estimate_layout(tag: str, texto: str, screen_w: int, attrs: dict, current_y: int, parent_rect: dict = None):
+    styles = parse_style(attrs.get('style', ''))
+    
+    if 'left' in styles and 'top' in styles:
+        x = parse_px(styles['left'])
+        y = parse_px(styles['top'])
+        w = parse_px(styles.get('width'), 100)
+        h = parse_px(styles.get('height'), HEIGHT_MAP.get(tag, 20))
+        return x, y, w, h
+    
+    if 'data-x' in attrs:
+        x = int(attrs.get('data-x', 0))
+        y = int(attrs.get('data-y', 0))
+        w = int(attrs.get('data-w', 100))
+        h = int(attrs.get('data-h', HEIGHT_MAP.get(tag, 20)))
+        return x, y, w, h
+
+    mx = MARGIN_X.get(tag, 0)
+    px = PAD_X.get(tag, 0)
+    
+    parent_x = parent_rect['x'] if parent_rect else 0
+    parent_w = parent_rect['w'] if parent_rect else screen_w
 
     if tag in ('a', 'button'):
-        # Ancho auto: estimación basada en caracteres
-        text_w = len(texto) * CHAR_W[tag]
-        w = min(text_w + px * 2, screen_w - mx * 2)
-        w = max(w, 40)                          # mínimo razonable
-        x = (screen_w - w) // 2                 # centrado
+        text_w = len(texto) * CHAR_W.get(tag, 9)
+        w = min(text_w + px * 2, parent_w - mx * 2)
+        w = max(w, 40)
+        x = parent_x + (parent_w - w) // 2
     else:
-        # Ocupa el ancho disponible menos margen
-        w = screen_w - mx * 2
-        x = mx
+        w = parent_w - mx * 2
+        x = parent_x + mx
 
-    return x, w
+    h = HEIGHT_MAP.get(tag, 20)
+    y = current_y
+    return x, y, w, h
 
 
 class _LayoutParser(HTMLParser):
-    """Parsea HTML con stdlib y acumula elementos con coordenadas absolutas."""
-
     def __init__(self, screen_w: int, screen_h: int):
         super().__init__()
         self.screen_w = screen_w
         self.screen_h = screen_h
-        self.elements: list[dict] = []
-        self._y = 4                              # margen superior inicial
+        self.elements = []
+        self._y = 4
         self._link_id = 1
-        self._current_tag: str | None = None
-        self._current_attrs: dict = {}
-        self._text_buf: list[str] = []
+        self._current_tag = None
+        self._current_attrs = {}
+        self._text_buf = []
         self._capture_text = False
+        self._active_panel = None
 
     def handle_starttag(self, tag: str, attrs):
         tag = tag.lower()
+        attr_dict = dict(attrs)
+        
+        if tag == 'div':
+            x, y, w, h = _estimate_layout(tag, "", self.screen_w, attr_dict, self._y)
+            self._active_panel = {'x': x, 'y': y, 'w': w, 'h': h}
+            self.elements.append({
+                'tag': 'panel',
+                'texto': '',
+                'x': x, 'y': y, 'w': w, 'h': h,
+                'style': 0, 'link_id': 0,
+                'attrs': attr_dict,
+                'z_index': int(attr_dict.get('data-z', 0)),
+                'overflows_x': False, 'overflows_y': False,
+            })
+            self._y = y + 4
+            return
+
         if tag in SKIP_TAGS:
             return
+            
         if tag in HEIGHT_MAP:
             self._current_tag = tag
-            self._current_attrs = dict(attrs)
+            self._current_attrs = attr_dict
             self._text_buf = []
             self._capture_text = True
+            
+            if tag == 'i':
+                classes = attr_dict.get('class', '')
+                if 'fa-' in classes:
+                    icon_map = {'fa-home': '\xef\x80\x95', 'fa-wifi': '\xef\x87\xab', 'fa-cog': '\xef\x80\x93'}
+                    for cls in classes.split():
+                        if cls in icon_map:
+                            self._text_buf.append(icon_map[cls])
 
     def handle_endtag(self, tag: str):
         tag = tag.lower()
+        if tag == 'div':
+            if self._active_panel:
+                self._y = self._active_panel['y'] + self._active_panel['h'] + 4
+                self._active_panel = None
+            return
+
         if tag != self._current_tag:
             return
+            
         self._capture_text = False
         texto = " ".join(self._text_buf).strip()
 
         if tag == 'input':
-            texto = (self._current_attrs.get('placeholder')
-                     or self._current_attrs.get('name', ''))
+            texto = (self._current_attrs.get('placeholder') or self._current_attrs.get('name', ''))
 
-        if not texto and tag != 'input':
+        if not texto and tag != 'input' and tag != 'i':
             self._current_tag = None
             return
 
-        h = HEIGHT_MAP[tag]
-        x, w = _estimate_layout(tag, texto, self.screen_w)
-        y = self._y
+        x, y, w, h = _estimate_layout(tag, texto, self.screen_w, self._current_attrs, self._y, self._active_panel)
 
-        # Linter: overflow
         overflows_x = (x + w > self.screen_w)
         overflows_y = (y + h > self.screen_h)
-        if overflows_x or overflows_y:
-            axis = 'X' if overflows_x else 'Y'
-            sys.stderr.write(
-                f"⚠️  [{tag}] '{texto[:20]}' desborda en {axis} "
-                f"(pos={x},{y} size={w}×{h} pantalla={self.screen_w}×{self.screen_h})\n"
-            )
 
         self.elements.append({
-            'tag':        tag,
-            'texto':      texto,
-            'x':          x,
-            'y':          y,
-            'w':          w,
-            'h':          h,
-            'style':      STYLE_MAP.get(tag, 0),
-            'link_id':    self._link_id if tag in ('a', 'button') else 0,
-            'attrs':      self._current_attrs,
+            'tag': tag,
+            'texto': texto,
+            'x': x, 'y': y, 'w': w, 'h': h,
+            'style': STYLE_MAP.get(tag, 0),
+            'link_id': self._link_id if tag in ('a', 'button') else 0,
+            'attrs': self._current_attrs,
+            'z_index': int(self._current_attrs.get('data-z', 1)),
             'overflows_x': overflows_x,
             'overflows_y': overflows_y,
         })
@@ -161,7 +213,9 @@ class _LayoutParser(HTMLParser):
         if tag in ('a', 'button'):
             self._link_id += 1
 
-        self._y += h + MARGIN_Y_AFTER.get(tag, 2)
+        if 'data-y' not in self._current_attrs and 'top' not in self._current_attrs.get('style', ''):
+            self._y += h + MARGIN_Y_AFTER.get(tag, 2)
+            
         self._current_tag = None
 
     def handle_data(self, data: str):
@@ -173,27 +227,28 @@ class _LayoutParser(HTMLParser):
 
 class TLVGLCompiler:
     def compile(self, html: str, screen_w: int, screen_h: int) -> bytes:
-        """Compila HTML a bytes TLVGL para la resolución dada.
-
-        screen_w y screen_h son clampados a MAX_W × MAX_H.
-        El linter imprime warnings a stderr pero no lanza excepciones.
-        """
         screen_w = min(max(int(screen_w), 1), MAX_W)
         screen_h = min(max(int(screen_h), 1), MAX_H)
 
         parser = _LayoutParser(screen_w, screen_h)
         parser.feed(html)
 
+        parser.elements.sort(key=lambda e: e.get('z_index', 0))
+
         output = bytearray()
-        # Cabecera obligatoria de página
         output.extend(struct.pack(">BH", TYPE_ABS_PAGE, 0))
 
         for el in parser.elements:
             tag = el['tag']
             x, y, w, h = el['x'], el['y'], el['w'], el['h']
             texto = el['texto']
+            
+            if tag == 'panel':
+                bg_color = 0x222840
+                payload = struct.pack(">HHHH L", x, y, w, h, bg_color)
+                output.extend(struct.pack(">BH", TYPE_ABS_PANEL, len(payload)) + payload)
 
-            if tag in ('h1', 'h2', 'h3', 'p', 'span'):
+            elif tag in ('h1', 'h2', 'h3', 'p', 'span', 'i'):
                 style = el['style']
                 text_bytes = texto.encode('utf-8', errors='replace')
                 payload = struct.pack(">HHHHB", x, y, w, h, style) + text_bytes
@@ -207,8 +262,8 @@ class TLVGLCompiler:
 
             elif tag == 'input':
                 attrs = el['attrs']
-                action      = attrs.get('action', '')
-                param       = attrs.get('name', '')
+                action = attrs.get('action', '')
+                param = attrs.get('name', '')
                 placeholder = attrs.get('placeholder', '')
                 str_payload = f"{action}\x00{param}\x00{placeholder}".encode('utf-8', errors='replace')
                 payload = struct.pack(">HHHH", x, y, w, h) + str_payload
@@ -216,14 +271,11 @@ class TLVGLCompiler:
 
         return bytes(output)
 
-
 if __name__ == '__main__':
-    ap = argparse.ArgumentParser(description="Compilador HTML → TLVGL (sin dependencias externas)")
+    ap = argparse.ArgumentParser(description="Compilador HTML → TLVGL Bento")
     ap.add_argument("html_file", help="Ruta al archivo HTML")
-    ap.add_argument("--w", type=int, default=MAX_W, dest="screen_w",
-                    help=f"Ancho de pantalla en px (default: {MAX_W}, máx: {MAX_W})")
-    ap.add_argument("--h", type=int, default=MAX_H, dest="screen_h",
-                    help=f"Alto de pantalla en px (default: {MAX_H}, máx: {MAX_H})")
+    ap.add_argument("--w", type=int, default=MAX_W, dest="screen_w")
+    ap.add_argument("--h", type=int, default=MAX_H, dest="screen_h")
     args = ap.parse_args()
 
     html_path = Path(args.html_file)
