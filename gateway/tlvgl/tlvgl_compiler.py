@@ -167,7 +167,9 @@ class _LayoutParser(HTMLParser):
             if tag == 'i':
                 classes = attr_dict.get('class', '')
                 if 'fa-' in classes:
-                    icon_map = {'fa-home': '\xef\x80\x95', 'fa-wifi': '\xef\x87\xab', 'fa-cog': '\xef\x80\x93'}
+                    icon_map = {
+'fa-audio': '\uf001', 'fa-video': '\uf008', 'fa-list': '\uf00b', 'fa-check': '\uf00c', 'fa-times': '\uf00d', 'fa-power-off': '\uf011', 'fa-cog': '\uf013', 'fa-home': '\uf015', 'fa-download': '\uf019', 'fa-hdd': '\uf01c', 'fa-sync': '\uf021', 'fa-volume-mute': '\uf026', 'fa-volume-down': '\uf027', 'fa-volume-up': '\uf028', 'fa-image': '\uf03e', 'fa-tint': '\uf043', 'fa-edit': '\uf044', 'fa-step-backward': '\uf048', 'fa-play': '\uf04b', 'fa-pause': '\uf04c', 'fa-stop': '\uf04d', 'fa-step-forward': '\uf051', 'fa-eject': '\uf052', 'fa-chevron-left': '\uf053', 'fa-chevron-right': '\uf054', 'fa-plus': '\uf067', 'fa-minus': '\uf068', 'fa-eye': '\uf06e', 'fa-eye-slash': '\uf070', 'fa-exclamation-triangle': '\uf071', 'fa-random': '\uf074', 'fa-chevron-up': '\uf077', 'fa-chevron-down': '\uf078', 'fa-redo': '\uf01e', 'fa-folder': '\uf07b', 'fa-upload': '\uf093', 'fa-phone': '\uf095', 'fa-cut': '\uf0c4', 'fa-copy': '\uf0c5', 'fa-save': '\uf0c7', 'fa-bars': '\uf0c9', 'fa-envelope': '\uf0e0', 'fa-bolt': '\uf0e7', 'fa-bell': '\uf0f3', 'fa-keyboard': '\uf11c', 'fa-map-marker-alt': '\uf3c5', 'fa-wifi': '\uf1eb', 'fa-battery-full': '\uf240', 'fa-battery-three-quarters': '\uf241', 'fa-battery-half': '\uf242', 'fa-battery-quarter': '\uf243', 'fa-battery-empty': '\uf244', 'fa-usb': '\uf287', 'fa-bluetooth': '\uf293', 'fa-trash': '\uf1f8', 'fa-backspace': '\uf55a', 'fa-sd-card': '\uf7c2', 'fa-user': '\uf007', 'fa-thermometer-half': '\uf2c9'
+                    }
                     for cls in classes.split():
                         if cls in icon_map:
                             self._text_buf.append(icon_map[cls])

@@ -3,9 +3,17 @@
 Para iniciar OpenCode desde la terminal (CLI) usando un modelo gratuito específico de la plataforma, debes usar la bandera `-m` o `--model` seguida del nombre del modelo.
 
 ### Sintaxis
+
+Para abrir la interfaz interactiva con un modelo específico:
 ```bash
 opencode -m <modelo>
 ```
+
+Para enviarle una instrucción directa sin abrir la interfaz interactiva (ideal para agentes):
+```bash
+opencode run -m <modelo> "Tu instrucción aquí"
+```
+**Nota crucial para Agentes:** Al usar el subcomando `run`, OpenCode no abre la interfaz de texto (TUI) ni se queda atascado pidiendo configuraciones de cuenta (`/connect`). Solo procesa la instrucción, imprime la respuesta en la salida estándar (`stdout`) y finaliza, haciéndolo 100% automatizable.
 
 ### Ejemplos (Modelos Gratuitos Disponibles)
 

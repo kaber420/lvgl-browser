@@ -7,71 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <style>
-    :root {
-      --bg:        #0b0e14; --bg2:       #111520; --bg3:       #181d2b;
-      --border:    #1f2638; --border2:   #2a3250;
-      --accent:    #4f8ef7; --accent2:   #6ba3ff;
-      --green:     #3ecf8e; --orange:    #f5a623; --red:       #f05252;
-      --text:      #e2e8f0; --text2:     #8898aa; --text3:     #4a5568;
-      --shadow:    0 4px 24px rgba(0,0,0,.5);
-
-      --lvgl-bg:       #1a1f2e; --lvgl-surface:  #222840;
-      --lvgl-btn:      #2a5bda; --lvgl-btn-text: #ffffff;
-      --lvgl-label:    #dde2ed; --lvgl-label-h1: #ffffff;
-      --lvgl-border:   #3a4468; --lvgl-input-bg: #0f1220;
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { font-family: 'Inter', sans-serif; background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
-
-    header { display: flex; align-items: center; gap: 12px; padding: 0 20px; height: 52px; background: var(--bg2); border-bottom: 1px solid var(--border); }
-    .logo { font-size: 13px; font-weight: 700; color: var(--accent); }
-    .logo span { color: var(--text2); font-weight: 400; }
-    header .sep { flex: 1; }
-
-    .workspace { display: grid; grid-template-columns: 280px 1fr 320px; flex: 1; overflow: hidden; }
-    .left-panel, .right-panel { display: flex; flex-direction: column; background: var(--bg2); border-right: 1px solid var(--border); overflow-y: auto; }
-    .right-panel { border-right: none; border-left: 1px solid var(--border); }
-    .panel-section { padding: 12px 14px; border-bottom: 1px solid var(--border); }
-    .panel-label { font-size: 10px; font-weight: 700; color: var(--text3); text-transform: uppercase; margin-bottom: 10px; }
-
-    /* Toolbox */
-    .toolbox-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-    .tool-btn { background: var(--bg3); border: 1px solid var(--border); border-radius: 6px; padding: 10px; cursor: grab; text-align: center; color: var(--text2); user-select: none; }
-    .tool-btn:hover { border-color: var(--accent); color: var(--accent); }
-    .tool-icon { font-size: 18px; margin-bottom: 5px; display: block; }
-
-    /* Editor */
-    .editor-wrap { flex: 1; display: flex; flex-direction: column; padding: 12px 14px; min-height: 200px; }
-    textarea#html-editor { flex: 1; resize: none; background: var(--bg3); border: 1px solid var(--border2); border-radius: 8px; color: var(--text); font-family: 'JetBrains Mono', monospace; font-size: 11px; padding: 10px; outline: none; }
-
-    /* Canvas */
-    .center-panel { display: flex; flex-direction: column; background: var(--bg); flex: 1; }
-    .canvas-header { padding: 8px 18px; background: var(--bg2); border-bottom: 1px solid var(--border); display:flex; gap:10px; align-items:center; }
-    .canvas-scroll { flex: 1; overflow: auto; display: flex; align-items: flex-start; justify-content: center; padding: 28px; }
-    
-    .screen-frame { position: relative; border: 2px solid #2c3550; border-radius: 6px; background: var(--lvgl-bg); }
-    .screen-inner { position: relative; width: 100%; height: 100%; overflow: hidden; }
-    .screen-inner.drag-over { border: 2px dashed var(--accent); background: rgba(79,142,247,0.1); }
-
-    /* Renders */
-    .lv-el { position: absolute; overflow: hidden; display: flex; align-items: center; cursor: move; user-select: none; }
-    .lv-el:hover { outline: 1px dashed rgba(255,255,255,0.4); }
-    .lv-el.selected { outline: 2px solid var(--accent) !important; z-index: 9999 !important; }
-    
-    .lv-panel { background: rgba(34, 40, 64, 0.9); border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); box-shadow: inset 0 2px 10px rgba(0,0,0,0.5); }
-    .lv-label { color: var(--lvgl-label); font-family: 'JetBrains Mono', monospace; font-size: 11px; }
-    .lv-label.h1 { color: var(--lvgl-label-h1); font-weight: 700; font-size: 15px; border-bottom: 1px solid rgba(255,255,255,.08); }
-    .lv-btn { background: var(--lvgl-btn); border-radius: 4px; color: var(--lvgl-btn-text); font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; justify-content: center; }
-    .lv-input { background: var(--lvgl-input-bg); border: 1px solid var(--lvgl-border); border-radius: 4px; color: var(--text2); font-family: 'JetBrains Mono', monospace; padding: 0 8px; }
-    .lv-icon { font-family: 'FontAwesome'; color: var(--lvgl-label); font-size: 14px; justify-content: center; }
-
-    /* Properties */
-    .prop-group { margin-bottom: 12px; }
-    .prop-label { font-size: 11px; color: var(--text2); margin-bottom: 4px; display: block; }
-    .prop-input { width: 100%; background: var(--bg3); border: 1px solid var(--border2); border-radius: 4px; color: var(--text); padding: 6px 8px; font-size: 12px; outline: none; }
-  </style>
+  <link rel="stylesheet" href="editor.css">
 </head>
 <body>
 
@@ -121,6 +57,70 @@
         <label class="prop-label">Texto / Contenido</label>
         <input type="text" class="prop-input" id="prop-text">
       </div>
+      <div class="prop-group" id="prop-class-group" style="display:none;">
+        <label class="prop-label">Icono (FontAwesome)</label>
+        <select class="prop-input" id="prop-class" style="font-family: 'FontAwesome', 'Inter';">
+<option value="fa fa-audio">&#xf001; Audio / Música</option>
+<option value="fa fa-video">&#xf008; Video</option>
+<option value="fa fa-list">&#xf00b; Lista</option>
+<option value="fa fa-check">&#xf00c; OK / Confirmar</option>
+<option value="fa fa-times">&#xf00d; Cerrar / Cancelar</option>
+<option value="fa fa-power-off">&#xf011; Apagar</option>
+<option value="fa fa-cog">&#xf013; Ajustes</option>
+<option value="fa fa-home">&#xf015; Inicio</option>
+<option value="fa fa-download">&#xf019; Descargar</option>
+<option value="fa fa-hdd">&#xf01c; Disco / Drive</option>
+<option value="fa fa-sync">&#xf021; Actualizar / Refresh</option>
+<option value="fa fa-volume-mute">&#xf026; Silenciar</option>
+<option value="fa fa-volume-down">&#xf027; Volumen Medio</option>
+<option value="fa fa-volume-up">&#xf028; Volumen Máximo</option>
+<option value="fa fa-image">&#xf03e; Imagen</option>
+<option value="fa fa-tint">&#xf043; Gota / Color</option>
+<option value="fa fa-edit">&#xf044; Editar</option>
+<option value="fa fa-step-backward">&#xf048; Pista Anterior</option>
+<option value="fa fa-play">&#xf04b; Play</option>
+<option value="fa fa-pause">&#xf04c; Pausa</option>
+<option value="fa fa-stop">&#xf04d; Stop</option>
+<option value="fa fa-step-forward">&#xf051; Pista Siguiente</option>
+<option value="fa fa-eject">&#xf052; Expulsar</option>
+<option value="fa fa-chevron-left">&#xf053; Flecha Izquierda</option>
+<option value="fa fa-chevron-right">&#xf054; Flecha Derecha</option>
+<option value="fa fa-plus">&#xf067; Más / Añadir</option>
+<option value="fa fa-minus">&#xf068; Menos / Quitar</option>
+<option value="fa fa-eye">&#xf06e; Ver</option>
+<option value="fa fa-eye-slash">&#xf070; Ocultar</option>
+<option value="fa fa-exclamation-triangle">&#xf071; Advertencia</option>
+<option value="fa fa-random">&#xf074; Aleatorio / Shuffle</option>
+<option value="fa fa-chevron-up">&#xf077; Flecha Arriba</option>
+<option value="fa fa-chevron-down">&#xf078; Flecha Abajo</option>
+<option value="fa fa-redo">&#xf01e; Rehacer / Loop</option>
+<option value="fa fa-folder">&#xf07b; Carpeta</option>
+<option value="fa fa-upload">&#xf093; Subir</option>
+<option value="fa fa-phone">&#xf095; Llamar</option>
+<option value="fa fa-cut">&#xf0c4; Cortar</option>
+<option value="fa fa-copy">&#xf0c5; Copiar</option>
+<option value="fa fa-save">&#xf0c7; Guardar</option>
+<option value="fa fa-bars">&#xf0c9; Menú (Barras)</option>
+<option value="fa fa-envelope">&#xf0e0; Correo</option>
+<option value="fa fa-bolt">&#xf0e7; Rayo / Energía</option>
+<option value="fa fa-bell">&#xf0f3; Campana / Alerta</option>
+<option value="fa fa-keyboard">&#xf11c; Teclado</option>
+<option value="fa fa-map-marker-alt">&#xf3c5; Ubicación / GPS</option>
+<option value="fa fa-wifi">&#xf1eb; WiFi</option>
+<option value="fa fa-battery-full">&#xf240; Batería 100%</option>
+<option value="fa fa-battery-three-quarters">&#xf241; Batería 75%</option>
+<option value="fa fa-battery-half">&#xf242; Batería 50%</option>
+<option value="fa fa-battery-quarter">&#xf243; Batería 25%</option>
+<option value="fa fa-battery-empty">&#xf244; Batería 0%</option>
+<option value="fa fa-usb">&#xf287; USB</option>
+<option value="fa fa-bluetooth">&#xf293; Bluetooth</option>
+<option value="fa fa-trash">&#xf1f8; Papelera</option>
+<option value="fa fa-backspace">&#xf55a; Retroceso</option>
+<option value="fa fa-sd-card">&#xf7c2; Tarjeta SD</option>
+<option value="fa fa-user">&#xf007; Usuario</option>
+<option value="fa fa-thermometer-half">&#xf2c9; Temperatura</option>
+        </select>
+      </div>
       <div class="prop-group" style="display:flex; gap:10px;">
         <div><label class="prop-label">X</label><input type="number" class="prop-input" id="prop-x"></div>
         <div><label class="prop-label">Y</label><input type="number" class="prop-input" id="prop-y"></div>
@@ -144,175 +144,6 @@
   </div>
 </div>
 
-<script>
-const editor = document.getElementById('html-editor');
-const screenInner = document.getElementById('screen-inner');
-let selectedNode = null; // Reference to the DOM node in the parsed HTML doc
-let htmlDoc = null; // The DOMParser document representation of the textarea
-
-let currentW = 240;
-let currentH = 320;
-
-document.getElementById('res-select').addEventListener('change', e => {
-  const [w, h] = e.target.value.split('x');
-  currentW = parseInt(w);
-  currentH = parseInt(h);
-  document.getElementById('res-label').textContent = `${currentW} × ${currentH}`;
-  document.getElementById('screen-frame').style.width = currentW + 'px';
-  document.getElementById('screen-frame').style.height = currentH + 'px';
-});
-
-// Init parser
-function updateDocFromEditor() {
-  const parser = new DOMParser();
-  htmlDoc = parser.parseFromString(`<body>${editor.value}</body>`, 'text/html');
-  renderDoc();
-}
-
-function updateEditorFromDoc() {
-  editor.value = htmlDoc.body.innerHTML.trim().replace(/></g, '>\n<');
-  renderDoc();
-}
-
-function renderDoc() {
-  screenInner.innerHTML = '';
-  const scale = 1; // 1:1 pixel perfect for easier dragging
-
-  function walk(node, parentX=0, parentY=0) {
-    if (node.nodeType !== 1) return; // Only element nodes
-    
-    // Parse inline styles
-    const style = node.style;
-    const isPanel = node.tagName.toLowerCase() === 'div';
-    
-    const x = (parseInt(style.left) || 0) + parentX;
-    const y = (parseInt(style.top) || 0) + parentY;
-    const w = parseInt(style.width) || (isPanel ? 100 : 80);
-    const h = parseInt(style.height) || (isPanel ? 100 : 30);
-    
-    const el = document.createElement('div');
-    el.className = 'lv-el';
-    el.style.left = x + 'px';
-    el.style.top = y + 'px';
-    el.style.width = w + 'px';
-    el.style.height = h + 'px';
-
-    const tag = node.tagName.toLowerCase();
-    
-    if (tag === 'div') { el.classList.add('lv-panel'); }
-    else if (tag === 'button' || tag === 'a') { el.classList.add('lv-btn'); el.textContent = node.textContent; }
-    else if (tag === 'input') { el.classList.add('lv-input'); el.textContent = node.placeholder || 'Input'; }
-    else if (tag === 'i') { el.classList.add('lv-icon'); el.textContent = node.className.includes('wifi') ? '\uf1eb' : (node.className.includes('home') ? '\uf015' : '\uf013'); }
-    else { el.classList.add('lv-label'); if(tag==='h1') el.classList.add('h1'); el.textContent = node.textContent; }
-
-    // Interactivity
-    el.addEventListener('mousedown', e => {
-      e.stopPropagation();
-      selectElement(node, el, x, y, w, h);
-      
-      const startX = e.clientX, startY = e.clientY;
-      const initialLeft = parseInt(style.left) || 0;
-      const initialTop = parseInt(style.top) || 0;
-
-      function onMouseMove(ev) {
-        const dx = ev.clientX - startX;
-        const dy = ev.clientY - startY;
-        style.left = (initialLeft + dx) + 'px';
-        style.top = (initialTop + dy) + 'px';
-        style.position = 'absolute';
-        
-        el.style.left = (x + dx) + 'px';
-        el.style.top = (y + dy) + 'px';
-      }
-
-      function onMouseUp() {
-        window.removeEventListener('mousemove', onMouseMove);
-        window.removeEventListener('mouseup', onMouseUp);
-        updateEditorFromDoc(); // save changes
-      }
-
-      window.addEventListener('mousemove', onMouseMove);
-      window.addEventListener('mouseup', onMouseUp);
-    });
-
-    screenInner.appendChild(el);
-
-    // Render children
-    Array.from(node.children).forEach(child => walk(child, isPanel ? x : parentX, isPanel ? y : parentY));
-  }
-  
-  Array.from(htmlDoc.body.children).forEach(child => walk(child));
-}
-
-// Properties Panel
-function selectElement(node, uiEl, x, y, w, h) {
-  document.querySelectorAll('.lv-el').forEach(e => e.classList.remove('selected'));
-  uiEl.classList.add('selected');
-  selectedNode = node;
-  
-  document.getElementById('props-container').style.display = 'block';
-  document.getElementById('prop-text').value = node.textContent || '';
-  document.getElementById('prop-x').value = parseInt(node.style.left) || 0;
-  document.getElementById('prop-y').value = parseInt(node.style.top) || 0;
-  document.getElementById('prop-w').value = parseInt(node.style.width) || 0;
-  document.getElementById('prop-h').value = parseInt(node.style.height) || 0;
-}
-
-document.getElementById('prop-apply').addEventListener('click', () => {
-  if(!selectedNode) return;
-  selectedNode.textContent = document.getElementById('prop-text').value;
-  selectedNode.style.left = document.getElementById('prop-x').value + 'px';
-  selectedNode.style.top = document.getElementById('prop-y').value + 'px';
-  const pw = document.getElementById('prop-w').value;
-  const ph = document.getElementById('prop-h').value;
-  if(pw > 0) selectedNode.style.width = pw + 'px';
-  if(ph > 0) selectedNode.style.height = ph + 'px';
-  selectedNode.style.position = 'absolute';
-  updateEditorFromDoc();
-});
-
-document.getElementById('prop-delete').addEventListener('click', () => {
-  if(!selectedNode) return;
-  selectedNode.remove();
-  selectedNode = null;
-  document.getElementById('props-container').style.display = 'none';
-  updateEditorFromDoc();
-});
-
-// Drag & Drop Create
-document.querySelectorAll('.tool-btn').forEach(btn => {
-  btn.addEventListener('dragstart', e => { e.dataTransfer.setData('tag', btn.dataset.tag); });
-});
-
-screenInner.addEventListener('dragover', e => { e.preventDefault(); screenInner.classList.add('drag-over'); });
-screenInner.addEventListener('dragleave', () => screenInner.classList.remove('drag-over'));
-screenInner.addEventListener('drop', e => {
-  e.preventDefault(); screenInner.classList.remove('drag-over');
-  const tag = e.dataTransfer.getData('tag');
-  if(!tag) return;
-
-  const rect = screenInner.getBoundingClientRect();
-  const x = Math.round(e.clientX - rect.left);
-  const y = Math.round(e.clientY - rect.top);
-
-  const newNode = htmlDoc.createElement(tag);
-  newNode.style.position = 'absolute';
-  newNode.style.left = x + 'px';
-  newNode.style.top = y + 'px';
-  
-  if(tag === 'div') { newNode.className="bento"; newNode.style.width="100px"; newNode.style.height="100px"; }
-  else if(tag === 'button') { newNode.style.width="80px"; newNode.textContent = "Botón"; }
-  else if(tag === 'h1') { newNode.textContent = "Título"; }
-  else if(tag === 'p') { newNode.textContent = "Texto"; }
-  else if(tag === 'input') { newNode.style.width="120px"; newNode.placeholder = "Input"; }
-  else if(tag === 'i') { newNode.className = "fa fa-home"; }
-
-  htmlDoc.body.appendChild(newNode);
-  updateEditorFromDoc();
-});
-
-editor.addEventListener('input', updateDocFromEditor);
-updateDocFromEditor();
-</script>
+<script src="editor.js"></script>
 </body>
 </html>

@@ -108,6 +108,19 @@ class PreviewHandler(BaseHTTPRequestHandler):
             else:
                 self._send_json({"error": "tlvgl_preview.html not found"}, 404)
 
+        elif path in ("/editor.css", "/editor.js"):
+            file_path = Path(__file__).parent / path.lstrip('/')
+            if file_path.exists():
+                body = file_path.read_bytes()
+                self.send_response(200)
+                ctype = "text/css" if path.endswith(".css") else "application/javascript"
+                self.send_header("Content-Type", f"{ctype}; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+            else:
+                self._send_json({"error": "not found"}, 404)
+
         elif path.startswith("/content/"):
             filename = path[len("/content/"):]
             file_path = CONTENT_DIR / filename
