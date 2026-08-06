@@ -21,7 +21,7 @@
 #define LV_FONT_DEFAULT &lv_font_montserrat_16
 
 #define LV_USE_THEME_DEFAULT 1
-#define LV_THEME_DEFAULT_DARK 1
+#define LV_THEME_DEFAULT_DARK 0
 
 #define LV_USE_LODEPNG 1
 #define LV_USE_TJPGD 1

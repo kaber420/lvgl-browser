@@ -74,7 +74,7 @@ void my_disp_flush(lv_display_t *display, const lv_area_t *area, uint8_t *px_map
     if (flush_dbg < 2) {
         uint16_t *px = (uint16_t *)px_map;
         uint32_t total = w * h;
-        Serial.printf("[flush] area=(%d,%d)-(%d,%d) %ux%u\n", area->x1, area->y1, area->x2, area->y2, w, h);
+        Serial.printf("[flush] area=(%ld,%ld)-(%ld,%ld) %lux%lu\n", (long)area->x1, (long)area->y1, (long)area->x2, (long)area->y2, (unsigned long)w, (unsigned long)h);
         for (int y = 0; y < (int)h && y < 480; y += 40) {
             uint32_t off = y * w;
             if (off + 4 < total) {
@@ -311,17 +311,18 @@ void setup() {
                 Serial.print(".");
             }
             if (WiFi.status() == WL_CONNECTED) {
-                Serial.print(" WiFi OK. IP: ");
-                Serial.println(WiFi.localIP());
-                browser.navigate(start_url);
+                // Conectado, pero mostraremos algo de demo primero o iremos a la URL
+                // browser.navigate("https://news.ycombinator.com");
+                browser.load_tlv(SAMPLE_TLV, sizeof(SAMPLE_TLV), "file://demo");
             } else {
-                Serial.println("\nSin WiFi. Cargando pagina demo local.");
-                browser.load_html(SAMPLE_HTML, sizeof(SAMPLE_HTML) - 1, "file://demo");
+                Serial.println("No se pudo conectar al WiFi. Mostrando offline demo.");
+                // Mostrar demo offline
+                browser.load_tlv(SAMPLE_TLV, sizeof(SAMPLE_TLV), "file://demo");
             }
         }
     } else if (!page_from_sd) {
         Serial.println("\nSin credenciales de WiFi y sin pagina local. Cargando pagina demo.");
-        browser.load_html(SAMPLE_HTML, sizeof(SAMPLE_HTML) - 1, "file://demo");
+        browser.load_tlv(SAMPLE_TLV, sizeof(SAMPLE_TLV), "file://demo");
     }
 
     Serial.println("=== Listo ===");

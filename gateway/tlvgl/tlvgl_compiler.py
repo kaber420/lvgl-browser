@@ -246,8 +246,21 @@ class TLVGLCompiler:
             texto = el['texto']
             
             if tag == 'panel':
-                bg_color = 0x222840
-                payload = struct.pack(">HHHH L", x, y, w, h, bg_color)
+                # Color oscuro por defecto (Negro puro para evitar tintes verdes en pantallas TFT baratas)
+                bg_color = 0x0000 # RGB565 de #000000
+                
+                style_str = el['attrs'].get('style', '').lower()
+                import re
+                m = re.search(r'background-color:\s*#([0-9a-f]{6})', style_str)
+                if m:
+                    hex_str = m.group(1)
+                    r = int(hex_str[0:2], 16)
+                    g = int(hex_str[2:4], 16)
+                    b = int(hex_str[4:6], 16)
+                    # Convertir RGB888 a RGB565 (Little/Big endian handling se hace en pack)
+                    bg_color = ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3)
+                    
+                payload = struct.pack(">HHHH H", x, y, w, h, bg_color)
                 output.extend(struct.pack(">BH", TYPE_ABS_PANEL, len(payload)) + payload)
 
             elif tag in ('h1', 'h2', 'h3', 'p', 'span', 'i'):

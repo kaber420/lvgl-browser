@@ -110,7 +110,7 @@ std::string resolve_url(const std::string &base, const std::string &ref) {
 
 // IP Del Servidor Python (Ajusta esta IP a la de tu computadora local)
 #define GATEWAY_IP "192.168.66.254"
-#define GATEWAY_PORT 8080
+#define GATEWAY_PORT 8766
 
 bool http_get(const std::string &url, std::string &body, int &code, std::string &final_url) {
     Serial.printf("[http_get] Conectando a GATEWAY TCP %s:%d para URL: %s\n", GATEWAY_IP, GATEWAY_PORT, url.c_str());
@@ -240,16 +240,17 @@ void Browser::set_addr(const std::string &s) { lv_textarea_set_text(url_textarea
 void Browser::set_status(const std::string &s) { lv_label_set_text(status_, s.c_str()); }
 
 void Browser::begin(lv_obj_t *screen) {
-    lv_obj_set_style_bg_color(screen, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_color(screen, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_bg_opa(screen, LV_OPA_COVER, 0);
 
     lv_obj_t *bar = lv_obj_create(screen);
     lv_obj_set_size(bar, 320, TOP_H);
     lv_obj_set_pos(bar, 0, 0);
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_style_bg_color(bar, lv_color_hex(0xC0C0C0), 0);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(bar, 0, 0);
+    lv_obj_set_style_border_width(bar, 2, 0);
+    lv_obj_set_style_border_color(bar, lv_color_hex(0x003366), 0);
     lv_obj_set_style_radius(bar, 0, 0);
     lv_obj_set_style_pad_all(bar, 0, 0);
 
@@ -258,10 +259,14 @@ void Browser::begin(lv_obj_t *screen) {
         lv_obj_set_pos(b, x, 2);
         lv_obj_set_size(b, 36, 36);
         lv_obj_set_style_pad_all(b, 0, 0);
+        lv_obj_set_style_bg_color(b, lv_color_hex(0xFFFFFF), 0);
+        lv_obj_set_style_border_color(b, lv_color_hex(0x003366), 0);
+        lv_obj_set_style_border_width(b, 2, 0);
         lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, this);
         lv_obj_t *l = lv_label_create(b);
         lv_label_set_text(l, t);
         lv_obj_set_style_text_font(l, &lv_font_montserrat_14, 0);
+        lv_obj_set_style_text_color(l, lv_color_hex(0x003366), 0);
         lv_obj_center(l);
     };
     make_btn(2, "<", back_cb);
@@ -273,6 +278,10 @@ void Browser::begin(lv_obj_t *screen) {
     lv_obj_set_pos(opt_dropdown_, 118, 4);
     lv_obj_set_size(opt_dropdown_, 90, 32);
     lv_obj_set_style_text_font(opt_dropdown_, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_bg_color(opt_dropdown_, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_text_color(opt_dropdown_, lv_color_hex(0x003366), 0);
+    lv_obj_set_style_border_color(opt_dropdown_, lv_color_hex(0x003366), 0);
+    lv_obj_set_style_border_width(opt_dropdown_, 2, 0);
     lv_obj_add_event_cb(opt_dropdown_, opt_dropdown_cb, LV_EVENT_VALUE_CHANGED, this);
 
     url_textarea_ = lv_textarea_create(bar);
@@ -280,19 +289,26 @@ void Browser::begin(lv_obj_t *screen) {
     lv_obj_set_size(url_textarea_, 100, 32);
     lv_textarea_set_one_line(url_textarea_, true);
     lv_obj_set_style_text_font(url_textarea_, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_bg_color(url_textarea_, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_text_color(url_textarea_, lv_color_hex(0x003366), 0);
+    lv_obj_set_style_border_color(url_textarea_, lv_color_hex(0x003366), 0);
+    lv_obj_set_style_border_width(url_textarea_, 2, 0);
     lv_obj_add_event_cb(url_textarea_, ta_event_cb, LV_EVENT_ALL, this);
     set_addr("");
     
     keyboard_ = lv_keyboard_create(screen);
     lv_keyboard_set_textarea(keyboard_, url_textarea_);
     lv_obj_add_flag(keyboard_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_style_bg_color(keyboard_, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_color(keyboard_, lv_color_hex(0xFFFFFF), LV_PART_ITEMS);
+    lv_obj_set_style_text_color(keyboard_, lv_color_hex(0x003366), LV_PART_ITEMS);
     lv_obj_add_event_cb(keyboard_, kb_event_cb, LV_EVENT_READY, this);
     lv_obj_add_event_cb(keyboard_, kb_event_cb, LV_EVENT_CANCEL, this);
 
     viewport_ = lv_obj_create(screen);
     lv_obj_set_pos(viewport_, 0, TOP_H);
     lv_obj_set_size(viewport_, 320, 480 - TOP_H - BOTTOM_H);
-    lv_obj_set_style_bg_color(viewport_, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_color(viewport_, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_bg_opa(viewport_, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(viewport_, 0, 0);
     lv_obj_set_style_pad_all(viewport_, 0, 0);
@@ -301,7 +317,7 @@ void Browser::begin(lv_obj_t *screen) {
     content_ = lv_obj_create(viewport_);
     lv_obj_set_pos(content_, 0, 0);
     lv_obj_set_size(content_, 320, 1000); // Dar un height inicial seguro
-    lv_obj_set_style_bg_color(content_, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_color(content_, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_bg_opa(content_, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(content_, 0, 0);
     lv_obj_set_style_pad_all(content_, 2, 0);
@@ -311,11 +327,11 @@ void Browser::begin(lv_obj_t *screen) {
     lv_obj_set_pos(status_, 0, 480 - BOTTOM_H);
     lv_obj_set_size(status_, 320, BOTTOM_H);
     lv_label_set_long_mode(status_, LV_LABEL_LONG_CLIP);
-    lv_obj_set_style_bg_color(status_, lv_color_hex(0xC0C0C0), 0);
+    lv_obj_set_style_bg_color(status_, lv_color_hex(0xFFFFFF), 0);
     lv_obj_set_style_bg_opa(status_, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_color(status_, lv_color_hex(0x808080), 0);
-    lv_obj_set_style_border_width(status_, 1, 0);
-    lv_obj_set_style_text_color(status_, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_border_color(status_, lv_color_hex(0x003366), 0);
+    lv_obj_set_style_border_width(status_, 2, 0);
+    lv_obj_set_style_text_color(status_, lv_color_hex(0x003366), 0);
     lv_obj_set_style_text_font(status_, &lv_font_montserrat_14, 0);
     lv_obj_set_style_pad_left(status_, 6, 0);
     set_status("Listo");
@@ -524,14 +540,14 @@ void Browser::handle_response(const std::string &body, int code, const std::stri
     render_tlv(payload);
 }
 
-void Browser::load_html(const char *html, size_t len, const std::string &base) {
+void Browser::load_tlv(const uint8_t *payload, size_t len, const std::string &base) {
     base_url_ = base;
     title_ = "demo";
     set_addr(base);
     set_status(title_);
     
-    std::vector<uint8_t> payload((const uint8_t*)html, (const uint8_t*)html + len);
-    render_tlv(payload);
+    std::vector<uint8_t> payload_vec(payload, payload + len);
+    render_tlv(payload_vec);
 }
 
 bool Browser::load_file(const char *path) {
@@ -593,8 +609,8 @@ void Browser::render_tlv(const std::vector<uint8_t> &payload) {
     link_map_.clear();
     inputs_.clear();
     
-    lv_obj_set_style_bg_color(viewport_, lv_color_hex(0x000000), 0);
-    lv_obj_set_style_bg_color(content_, lv_color_hex(0x000000), 0);
+    lv_obj_set_style_bg_color(viewport_, lv_color_hex(0xFFFFFF), 0);
+    lv_obj_set_style_bg_color(content_, lv_color_hex(0xFFFFFF), 0);
     
     TlvParser::parse_and_render(payload.data(), payload.size(), content_,
         [this](lv_obj_t* ta, const std::string& action, const std::string& param) {

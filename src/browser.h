@@ -58,7 +58,7 @@ public:
     void go_back();
     void go_forward();
     void reload();
-    void load_html(const char *html, size_t len, const std::string &base);
+    void load_tlv(const uint8_t *payload, size_t len, const std::string &base);
     bool load_file(const char *path);  // lee un .html de la microSD y lo renderiza
 
     struct ImageResource {

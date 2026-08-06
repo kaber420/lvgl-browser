@@ -1,40 +1,26 @@
 #pragma once
 
-// Pagina HTML demo embebida, usada cuando no hay red WiFi.
-// Escrita como una pagina tipica de finales de los 90, con divs y columnas.
-static const char SAMPLE_HTML[] =
-    "<html><head><title>Bienvenido a la Web Retro</title></head>"
-    "<body bgcolor=\"#000000\">"
-    "<div bgcolor=\"#FF0000\">"
-    "<center><b><font color=\"#FFFFFF\">MI SITIO WEB RETRO</font></b></center>"
-    "</div>"
-    "<marquee bgcolor=\"#0000FF\">*** Navegador ESP32 - web simplificada estilo 1998 ***</marquee>"
-    "<div bgcolor=\"#00FFFF\">"
-    "<div>"
-    "<b>Menu</b><br>"
-    "<a href=\"http://example.com/\">Inicio</a><br>"
-    "<a href=\"http://info.cern.ch/\">Enlaces</a><br>"
-    "<a href=\"http://google.com/\">Buscar</a>"
-    "</div>"
-    "<div>"
-    "<b>Bienvenido</b><br>"
-    "Esta es una pagina de prueba con <b>columnas</b> usando divs anidados. "
-    "El navegador detecta automaticamente que un div tiene 2 hijos div "
-    "y los dibuja en fila."
-    "</div>"
-    "</div>"
-    "<hr>"
-    "<h2>Enlaces de prueba</h2>"
-    "<ul>"
-    "<li><a href=\"http://example.com/\">Pagina de ejemplo (example.com)</a></li>"
-    "<li><a href=\"http://info.cern.ch/\">El primer sitio web de la historia</a></li>"
-    "<li><a href=\"http://google.com/\">Google</a></li>"
-    "</ul>"
-    "<div bgcolor=\"#00FF00\">"
-    "<center><b><font color=\"#FFFFFF\">SECCION VERDE</font></b></center>"
-    "</div>"
-    "<p>Solo texto, <u>enlaces</u> e imagenes de marcador de posicion.</p>"
-    "<br>"
-    "<img src=\"under.gif\" alt=\"[GIF] Pagina en construccion\">"
-    "<center><h3>En construccion &copy; 2026 - hecho para ESP32 S3 y P4</h3></center>"
-    "</body></html>";
+#include <stdint.h>
+
+// Página binaria TLV de muestra, usada cuando no hay red WiFi.
+// Muestra un panel gris y texto blanco diciendo "Sin conexión".
+static const uint8_t SAMPLE_TLV[] = {
+    // 0x15: TYPE_ABS_PANEL
+    // Length: 10
+    0x15, 0x00, 0x0A, 
+    0x00, 0x14, // x: 20
+    0x00, 0x14, // y: 20
+    0x01, 0x18, // w: 280
+    0x00, 0x64, // h: 100
+    0x00, 0x00, // bg_color: 0x0000 (negro puro en RGB565)
+
+    // 0x11: TYPE_ABS_TEXT
+    // Length: 25 (x,y,w,h,style=8 + 17 bytes str)
+    0x11, 0x00, 0x19, 
+    0x00, 0x28, // x: 40
+    0x00, 0x28, // y: 40
+    0x00, 0xF0, // w: 240
+    0x00, 0x32, // h: 50
+    0x00,       // style: 0
+    'S', 'i', 'n', ' ', 'c', 'o', 'n', 'e', 'x', 'i', 'o', 'n', ' ', 'W', 'i', 'F', 'i'
+};
